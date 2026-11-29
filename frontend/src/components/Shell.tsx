@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { onSyncState, type SyncState } from '../sync/engine'
 import { useLang } from '../lib/i18n'
 import { type Task } from '../db/db'
@@ -16,6 +16,7 @@ import Toaster from './Toaster'
 import PageGuard from './PageGuard'
 import { pageScrollY, pageScrollTo, onPageScroll } from '../lib/scroll'
 import { reminderPrefs, reminderBody, type Reminder } from '../lib/reminders'
+import { useEscape } from '../lib/escape'
 
 const links: { to: string; key: string; ico: IconName }[] = [
   { to: '/', key: 'nav.today', ico: 'today' },
@@ -26,6 +27,77 @@ const links: { to: string; key: string; ico: IconName }[] = [
   { to: '/sketches', key: 'nav.sketches', ico: 'sketches' },
   { to: '/analytics', key: 'nav.stats', ico: 'stats' },
 ]
+
+/** The phone's tab bar has room for five: the first four pages and More,
+    which holds the rest (and Settings). */
+const TABS = links.slice(0, 4)
+const MORE: { to: string; key: string; ico: IconName }[] = [...links.slice(4), { to: '/settings', key: 'nav.settings', ico: 'settings' }]
+const inMore = (path: string) => MORE.find((l) => path === l.to || path.startsWith(l.to + '/'))
+
+/** The page's name, for the bar at the top of the window. */
+function titleKey(path: string): string {
+  if (path === '/') return 'nav.today'
+  if (path.startsWith('/habits')) return 'habit.detailTitle'
+  if (path.startsWith('/deleted')) return 'bin.title'
+  return links.find((l) => l.to !== '/' && path.startsWith(l.to))?.key ?? (path.startsWith('/settings') ? 'nav.settings' : 'brand')
+}
+
+/** iOS-style selection: one glass pill under the current page that slides
+    (a spring) to the next one — on the computer's menu and the phone's tab
+    bar. Placed from the active item's box; follows the bar as it shrinks. */
+function useNavPill(ref: RefObject<HTMLElement | null>, key: string) {
+  useLayoutEffect(() => {
+    const nav = ref.current
+    if (!nav) return
+    let raf = 0
+    const place = () => {
+      const a = nav.querySelector<HTMLElement>(':scope > .nav-link.active, :scope > .more-tab.active')
+      if (!a || !a.offsetWidth) { nav.style.setProperty('--pill-o', '0'); return }
+      nav.style.setProperty('--pill-x', `${a.offsetLeft}px`)
+      nav.style.setProperty('--pill-y', `${a.offsetTop}px`)
+      nav.style.setProperty('--pill-w', `${a.offsetWidth}px`)
+      nav.style.setProperty('--pill-h', `${a.offsetHeight}px`)
+      nav.style.setProperty('--pill-o', '1')
+    }
+    place()
+    // no slide from the corner the first time it shows
+    raf = requestAnimationFrame(() => nav.classList.add('pill-on'))
+    const ro = new ResizeObserver(place)
+    ro.observe(nav)
+    nav.querySelectorAll(':scope > .nav-link, :scope > .more-tab').forEach((el) => ro.observe(el))
+    return () => { cancelAnimationFrame(raf); ro.disconnect() }
+  }, [ref, key])
+}
+
+/** The bar along the top of the window: search, sync, New task (computers
+    and iPads); the page's name joins it once its big title scrolls away, as
+    on iOS. Phones show only the name (their buttons float in the corners). */
+function AppBar({ sync, onSearch, onAdd }: { sync: SyncState; onSearch: () => void; onAdd: () => void }) {
+  const { pathname } = useLocation()
+  const { t } = useLang()
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const on = () => setScrolled(pageScrollY() > 44)
+    on()
+    return onPageScroll(on)
+  }, [pathname])
+  return (
+    <div className={`app-bar ${scrolled ? 'scrolled' : ''}`}>
+      <span className="ab-title" aria-hidden={!scrolled}>{t(titleKey(pathname))}</span>
+      <div className="ab-acts">
+        <button type="button" className="ab-search" onClick={onSearch} aria-label={t('search.trigger')} title={`${t('search.trigger')} (⌘K)`}>
+          <Icon name="search" size={15} strokeWidth={2} /><span className="ab-l">{t('bar.search')}</span><kbd>⌘K</kbd>
+        </button>
+        <NavLink to="/settings" className={`ab-sync ${sync}`} title={t(syncKey[sync])}>
+          <i aria-hidden /><span className="ab-l">{t(syncKey[sync])}</span>
+        </NavLink>
+        <button type="button" className="ab-new" onClick={onAdd} title={`${t('bar.newTask')} (N)`}>
+          <Icon name="plus" size={16} strokeWidth={2.4} /><span>{t('bar.newTask')}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
 
 /** Anywhere in the app can request the quick-add sheet. */
 export const openQuickAdd = () => window.dispatchEvent(new CustomEvent('planner:quickadd'))
@@ -138,9 +210,20 @@ function usePageScroll() {
       pageScrollTo(0)
       return
     }
-    // the page's content loads from the database a moment later: try again as it grows
-    const timers = [0, 80, 250, 600].map((ms) => window.setTimeout(() => pageScrollTo(saved), ms))
-    return () => timers.forEach((id) => window.clearTimeout(id))
+    // the page's content loads from the database a moment later: try again as
+    // it grows (a slow device can take a second or more) — until you scroll
+    const timers = [0, 80, 250, 600, 1000, 1600, 2400].map((ms) => window.setTimeout(() => pageScrollTo(saved), ms))
+    const stop = () => timers.forEach((id) => window.clearTimeout(id))
+    const opts = { passive: true, once: true } as const
+    window.addEventListener('wheel', stop, opts)
+    window.addEventListener('touchstart', stop, opts)
+    window.addEventListener('keydown', stop, { once: true })
+    return () => {
+      stop()
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchstart', stop)
+      window.removeEventListener('keydown', stop)
+    }
   }, [pathname, navType])
 }
 
@@ -223,8 +306,16 @@ export default function Shell() {
   }, [])
   useEffect(() => setCompact(false), [pathname])
 
-  const nav = (cls: string) =>
-    links.map((l) => (
+  const railRef = useRef<HTMLElement>(null)
+  const barRef = useRef<HTMLElement>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
+  useEffect(() => setMoreOpen(false), [pathname])
+  useEscape(() => setMoreOpen(false), moreOpen)
+  const morePage = inMore(pathname)
+  useNavPill(railRef, pathname)
+  useNavPill(barRef, `${pathname}:${compact}`)
+  const nav = (cls: string, list = links) =>
+    list.map((l) => (
       <NavLink key={l.to} to={l.to} end={l.to === '/'} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''} ${cls}`}>
         <span className="ico" aria-hidden><Icon name={l.ico} /></span>
         <span>{t(l.key)}</span>
@@ -307,7 +398,8 @@ export default function Shell() {
       </div>
       {/* the window the app sits in on computers (vision.css): a clear pane behind .shell-main */}
       <div className="vwin" aria-hidden />
-      <nav className="nav-rail" aria-label="Main">
+      <nav className="nav-rail" aria-label="Main" ref={railRef}>
+        <span className="nav-pill" aria-hidden />
         <div className="nav-rail-top">
           <div className="brand grad-text">{t('brand')}</div>
           <button className="nav-search-btn" onClick={() => setSearching(true)} aria-label={t('search.trigger')} title={t('search.trigger')}><Icon name="search" size={16} /></button>
@@ -337,16 +429,37 @@ export default function Shell() {
             <button type="button" className="btn btn-primary" onClick={applyUpdate}>{t('app.refresh')}</button>
           </div>
         )}
+        <AppBar sync={sync} onSearch={() => setSearching(true)} onAdd={() => setAdding(true)} />
         <PageGuard page={pathname}><Outlet /></PageGuard>
       </main>
       <nav
+        ref={barRef}
         className={`nav-bottom ${compact ? 'compact' : ''}`}
         aria-label="Main"
         onClickCapture={(e) => { if (compact) { e.preventDefault(); e.stopPropagation(); setCompact(false) } }}
       >
-        {nav('')}
+        <span className="nav-pill" aria-hidden />
+        {nav('', TABS)}
+        {/* More: the rest of the pages; shows the one you're on */}
+        <button type="button" className={`nav-link more-tab ${morePage ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((o) => !o)}>
+          <span className="ico" aria-hidden><Icon name={morePage ? morePage.ico : 'more'} /></span>
+          <span>{t(morePage ? morePage.key : 'nav.more')}</span>
+        </button>
       </nav>
-      <button className="fab fab-desktop" aria-label="Add task" onClick={() => setAdding(true)}><Icon name="plus" size={24} strokeWidth={2.2} /></button>
+      {moreOpen && (
+        <>
+          <div className="more-scrim" onClick={() => setMoreOpen(false)} aria-hidden />
+          <div className="more-menu" role="menu" aria-label={t('nav.more')}>
+            {MORE.map((l) => (
+              <NavLink key={l.to} to={l.to} role="menuitem" className={({ isActive }) => `more-item ${isActive ? 'active' : ''}`} onClick={() => setMoreOpen(false)}>
+                <span className="ico" aria-hidden><Icon name={l.ico} /></span>
+                <span>{t(l.key)}</span>
+              </NavLink>
+            ))}
+          </div>
+        </>
+      )}
       <button className="fab fab-float" aria-label="Add task" onClick={() => setAdding(true)}><Icon name="plus" size={24} strokeWidth={2.2} /></button>
       <NavLink to="/settings" className="gear-mobile" aria-label="Settings"><Icon name="settings" /></NavLink>
       <button className="search-mobile" onClick={() => setSearching(true)} aria-label={t('search.trigger')}><Icon name="search" /></button>

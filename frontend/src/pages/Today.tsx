@@ -8,7 +8,7 @@ import {
 import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { db, todayStr, addDays, OVERDUE_DAYS, isOpenOneOff, writeAndQueue, uuidFrom, patchAndQueue, habitStreak, cleanEmoji, byOrder, nextCompletedAt, TASKS_PULLED, type Task, type TaskState, type Habit, type Project, type Goal, onChanged } from '../db/db'
-import { dayMark, pastMarks, streakOf, type DayMark } from '../lib/streak'
+import { dayMark, pastMarks, streakOf, type DayMark, type Streak } from '../lib/streak'
 import { whyFor, rollUpReporting, noteMoves, movedOn } from '../lib/goals'
 import { showToast } from '../lib/toast'
 import DayDone from '../components/DayDone'
@@ -33,6 +33,7 @@ import { spentHours, minutesByDay, stepCount } from '../lib/items'
 import { moveTasksTo, fromDailyBrief } from '../lib/tasks'
 import PlanTomorrow from '../components/PlanTomorrow'
 import AskBar from '../components/AskBar'
+import DaySchedule from '../components/DaySchedule'
 import { PLAN_TOMORROW } from '../lib/command'
 import { openAppFromClick, useShownApps } from '../lib/appWindow'
 
@@ -57,6 +58,45 @@ function byDoneThenOrder(a: Task, b: Task): number {
   const bd = b.state === 'done' ? 1 : 0
   if (ad !== bd) return ad - bd
   return byOrder(a, b)
+}
+
+type TaskView = 'time' | 'order' | 'priority'
+
+/** The "By time" view: what's left in time order (timed first, the rest in
+    your order after them), finished work at the bottom. Read-only order —
+    nothing is saved; My order keeps the drag order. */
+function byTime(a: Task, b: Task): number {
+  const ad = a.state === 'done' ? 1 : 0
+  const bd = b.state === 'done' ? 1 : 0
+  if (ad !== bd) return ad - bd
+  const at = a.timeBlockStart?.slice(11, 16), bt = b.timeBlockStart?.slice(11, 16)
+  if (at && bt && at !== bt) return at < bt ? -1 : 1
+  if (at && !bt) return -1
+  if (!at && bt) return 1
+  return byOrder(a, b)
+}
+
+/** Minutes since midnight, kept current (the schedule's now-line, "in 1h 10m"). */
+function useMinute(): number {
+  const read = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() }
+  const [m, setM] = useState(read)
+  useEffect(() => {
+    const id = window.setInterval(() => setM(read()), 20_000)
+    const on = () => setM(read())
+    document.addEventListener('visibilitychange', on)
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', on) }
+  }, [])
+  return m
+}
+
+/** ISO week number (weeks start Monday) of a YYYY-MM-DD day. */
+function isoWeek(day: string): number {
+  const d = new Date(day + 'T12:00')
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  const wd = t.getUTCDay() || 7
+  t.setUTCDate(t.getUTCDate() + 4 - wd)
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1))
+  return Math.ceil(((t.getTime() - y0.getTime()) / 86400_000 + 1) / 7)
 }
 
 /** Rule-based briefing (parameterized so it translates). */
@@ -100,6 +140,8 @@ function areaPath(series: number[]) {
 interface Momentum {
   series: number[]
   weekDone: number
+  /** done in the 7 days before those — the "vs" on the Last 7 days card */
+  prevDone: number
   streak: number
   /** Which habit the best-streak number belongs to — shown so the tile is never ambiguous. */
   streakHabit?: { id: string; name: string; emoji: string }
@@ -136,8 +178,10 @@ function TimerButton({ task, since, t }: { task: Task; since?: number; t: TFn })
     a way to move a task that doesn't need a drag. */
 interface PrioMove { up?: () => void; down?: () => void; upLabel?: string; downLabel?: string }
 
-function TodayCard({ task, proj, why, timingSince, dropHint, prioMove, onToggle, onEdit, t }: {
+function TodayCard({ task, proj, why, timingSince, dropHint, prioMove, fixed, onToggle, onEdit, t }: {
   task: Task; proj?: Project; timingSince?: number
+  /** the By time view: shown in time order, so no dragging */
+  fixed?: boolean
   /** the top task's reason: its goal's "why it matters" (lib/goals.ts) */
   why?: string
   /** a card dragged from another group would land above / below this one */
@@ -146,7 +190,7 @@ function TodayCard({ task, proj, why, timingSince, dropHint, prioMove, onToggle,
   onToggle: () => void; onEdit: () => void; t: TFn
 }) {
   const { lang } = useLang()
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id })
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, disabled: fixed })
   const done = task.state === 'done'
   const spent = spentHours(task)
   const steps = stepCount(task.checklist)
@@ -157,7 +201,7 @@ function TodayCard({ task, proj, why, timingSince, dropHint, prioMove, onToggle,
       className={`tcard ${task.isMit && task.state !== 'done' ? 'mit' : ''} ${timingSince !== undefined ? 'timing' : ''} ${dropHint ? `drop-${dropHint}` : ''}`}
     >
       <span className="acc" style={{ background: done ? 'var(--ok)' : accentFor(task.priority) }} />
-      <button className="drag-grip" aria-label="Drag to reorder" {...listeners} {...attributes}>⠿</button>
+      {fixed ? <span className="drag-grip off" aria-hidden /> : <button className="drag-grip" aria-label="Drag to reorder" {...listeners} {...attributes}>⠿</button>}
       <button className={`check ${done ? 'on' : ''}`} onClick={onToggle} aria-label={task.title}>✓</button>
       <button className="tbody" onClick={onEdit} title={task.title}>
         <div className={`ttitle ${done ? 'done' : ''}`}>{task.title}</div>
@@ -410,7 +454,12 @@ function Typewriter({ text, typeKey }: { text: string; typeKey: string }) {
   return (
     <>
       <span className="sr-only">{text}</span>
-      <span aria-hidden>{text.slice(0, n)}<span className={`tw-caret ${typing ? 'on' : ''}`} /></span>
+      {/* the whole text, unseen, holds the box at its final size, so the
+          page doesn't move as the words appear (Back keeps its place) */}
+      <span className="tw-box" aria-hidden>
+        <span className="tw-ghost">{text}</span>
+        <span className="tw-typed">{text.slice(0, n)}<span className={`tw-caret ${typing ? 'on' : ''}`} /></span>
+      </span>
     </>
   )
 }
@@ -505,6 +554,87 @@ function QuickLaunch({ t }: { t: TFn }) {
   )
 }
 
+/** The four numbers at the top of Today (the Executive row): how much of
+    today is done, what's next (one tap to focus on it), the day streak and
+    the last 7 days against the 7 before. */
+function Kpis({ done, total, focusedMin, nextUp, nowMin, streak, streakTip, marks, mom, onFocus, onOpen, onPlan, t }: {
+  done: number; total: number; focusedMin: number
+  nextUp?: Task; nowMin: number
+  streak: Streak | null; streakTip: string
+  /** the last 7 days' marks, oldest first, today last */
+  marks: DayMark[]
+  mom: Momentum
+  onFocus: (task: Task) => void; onOpen: (task: Task) => void; onPlan: () => void
+  t: TFn
+}) {
+  const pct = total ? Math.round((done / total) * 100) : 0
+  const start = nextUp?.timeBlockStart ? Number(nextUp.timeBlockStart.slice(11, 13)) * 60 + Number(nextUp.timeBlockStart.slice(14, 16)) : null
+  const when = start == null ? (nextUp?.isMit ? t('kpi.topTask') : t('kpi.anytime'))
+    : start > nowMin ? t('kpi.in', { time: hm((start - nowMin) / 60) }) : t('kpi.now')
+  const spark = areaPath(mom.series)
+  const delta = mom.weekDone - mom.prevDone
+  return (
+    <div className="kpis">
+      <div className="card kpi kpi-today">
+        <div className="kpi-k"><i className="kd" />{t('kpi.today')}</div>
+        <div className="kpi-ring" style={{ ['--p' as string]: pct }} role="img" aria-label={t('today.doneOf', { done, n: total })} />
+        <div className="kpi-v num">{done}<small>/ {total}</small></div>
+        <div className="kpi-s num">{t('kpi.doneOf', { pct })}{focusedMin > 0 && <> · {t('kpi.focused', { time: hm(focusedMin / 60) })}</>}</div>
+      </div>
+      <div className={`card kpi kpi-next ${nextUp ? '' : 'clear'}`}>
+        {nextUp ? (
+          <>
+            <div className="kpi-k"><i className="kd" />{t('kpi.next')}<span className="kpi-when">· {when}</span></div>
+            <div className="kpi-v num">{nextUp.timeBlockStart ? nextUp.timeBlockStart.slice(11, 16) : <Icon name="star" size={26} strokeWidth={2} className={nextUp.isMit ? 'ic-fill kpi-star' : 'kpi-star'} />}</div>
+            <button type="button" className="kpi-title" onClick={() => onOpen(nextUp)} title={nextUp.title}>{nextUp.title}</button>
+            <button type="button" className="btn btn-primary kpi-go" onClick={() => onFocus(nextUp)} aria-label={t('focus.startFor', { title: nextUp.title })}>
+              <Icon name="play" size={12} strokeWidth={2.6} /> {t('kpi.focus')}
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="kpi-k"><i className="kd" />{t('kpi.next')}</div>
+            <div className="kpi-v">{t('kpi.allClear')}</div>
+            <div className="kpi-s">{t('kpi.nothingLeft')}</div>
+            <button type="button" className="btn btn-primary kpi-go" onClick={onPlan}><Icon name="moon" size={12} strokeWidth={2.4} /> {t('ptm.title')}</button>
+          </>
+        )}
+      </div>
+      <div className={`card kpi kpi-streak ${streak?.current ? '' : 'zero'} ${streak?.atRisk ? 'risk' : ''} ${streak?.today ? 'lit' : ''}`}
+        role="img" aria-label={streak ? `${t('streak.aria', { n: streak.current, best: streak.best })} ${streakTip}` : t('kpi.streak')} title={streakTip}>
+        <div className="kpi-k"><i className="kd" />{t('kpi.streak')}</div>
+        <div className="kpi-days" aria-hidden>
+          {marks.map((m, i) => <i key={i} className={`${m} ${i === marks.length - 1 ? 'today' : ''}`} />)}
+        </div>
+        <div className="kpi-v num">{streak ? streak.current : '–'}<small>{t(streak?.current === 1 ? 'streak.day' : 'streak.days')}</small></div>
+        <div className="kpi-s num">
+          {/* (still reading the past days: an empty line, not the "start a streak" hint) */}
+          {!streak ? '\u00a0' : streak.current === 0 ? t('streak.start')
+            : streak.atRisk ? t('streak.risk')
+              : streak.best > streak.current ? t('streak.best', { n: streak.best }) : t('kpi.bestEver')}
+        </div>
+      </div>
+      <div className="card kpi kpi-week">
+        <div className="kpi-k"><i className="kd" />{t('kpi.week')}</div>
+        <svg className="kpi-spark" viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden>
+          <defs>
+            <linearGradient id="kspark" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="currentColor" stopOpacity="0.32" />
+              <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={spark.area} fill="url(#kspark)" />
+          <path d={spark.line} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <div className="kpi-v num">{mom.weekDone}<small>{t('kpi.tasksDone')}</small></div>
+        <div className={`kpi-s num ${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}`}>
+          {delta > 0 ? <><b>▲</b> {t('kpi.up', { n: delta })}</> : delta < 0 ? <><b>▼</b> {t('kpi.down', { n: -delta })}</> : t('kpi.same')}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function Today() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -512,8 +642,15 @@ export default function Today() {
   const [showAllOverdue, setShowAllOverdue] = useState(false)
   const [tomorrowCount, setTomorrowCount] = useState(0)
   const [planning, setPlanning] = useState(false)
-  const [view, setView] = useState<'order' | 'priority'>(() => (localStorage.getItem('planner_today_view') === 'priority' ? 'priority' : 'order'))
-  const pickView = (v: 'order' | 'priority') => { localStorage.setItem('planner_today_view', v); setView(v) }
+  // By time (the default), My order (drag to arrange) or By priority
+  const [view, setView] = useState<TaskView>(() => {
+    const v = localStorage.getItem('planner_today_view')
+    return v === 'priority' || v === 'order' ? v : 'time'
+  })
+  const pickView = (v: TaskView) => { localStorage.setItem('planner_today_view', v); setView(v) }
+  // overdue: one line until you open it
+  const [overdueOpen, setOverdueOpen] = useState(false)
+  const nowMin = useMinute()
   const [wrapHidden, setWrapHidden] = useState(() => localStorage.getItem('planner_wrap_hidden') === todayStr())
   const timer = useRunningTimer()
   const [reminders, setReminders] = useState<Reminder[]>([])
@@ -528,7 +665,7 @@ export default function Today() {
   const reread = () => setPastRev((n) => n + 1)
   // the day's card (once a day), listing the goals today's ticks moved
   const [sweep, setSweep] = useState(false)
-  const [mom, setMom] = useState<Momentum>({ series: [0, 0, 0, 0, 0, 0, 0], weekDone: 0, streak: 0 })
+  const [mom, setMom] = useState<Momentum>({ series: [0, 0, 0, 0, 0, 0, 0], weekDone: 0, prevDone: 0, streak: 0 })
   const [editing, setEditing] = useState<Task | null>(null)
   const [editingHabit, setEditingHabit] = useState<Habit | 'new' | null>(null)
   const { videoId, nowPlaying } = useVideo()
@@ -564,8 +701,8 @@ export default function Today() {
         .and((x) => !x.deleted && x.state !== 'done' && x.state !== 'cancelled' && x.reminderDaysBefore != null).toArray(),
       db.projects.filter((p) => !p.deleted).toArray(),
       db.habits.where('active').equals(1).and((x) => !x.deleted).toArray(),
-      // momentum: last 7 days of completed tasks (one read for the week)
-      db.tasks.where('due').between(weekDates[0], today, true, true).and((x) => x.state === 'done' && !x.deleted).toArray(),
+      // momentum: the last 14 days of completed tasks (this week and the one before, one read)
+      db.tasks.where('due').between(addDays(weekDates[0], -7), today, true, true).and((x) => x.state === 'done' && !x.deleted).toArray(),
       // the top task's "why it matters" comes from its goal or an ancestor
       db.goals.filter((g) => !g.deleted).toArray(),
     ])
@@ -592,6 +729,7 @@ export default function Today() {
     const doneByDate = new Map<string, number>()
     for (const x of weekDone) doneByDate.set(x.due!, (doneByDate.get(x.due!) ?? 0) + 1)
     const series = weekDates.map((d) => doneByDate.get(d) ?? 0)
+    const prevDone = weekDates.reduce((n, d) => n + (doneByDate.get(addDays(d, -7)) ?? 0), 0)
     // the best active streak, from the per-habit streaks above
     let best = 0
     let bestHabit: HabitView | null = null
@@ -607,6 +745,7 @@ export default function Today() {
     setMom({
       series,
       weekDone: series.reduce((s, n) => s + n, 0),
+      prevDone,
       streak: best,
       streakHabit: bestHabit ? { id: bestHabit.id, name: bestHabit.name, emoji: bestHabit.emoji } : undefined,
     })
@@ -784,11 +923,12 @@ export default function Today() {
     const n = Math.round((new Date(today + 'T00:00').getTime() - new Date(due + 'T00:00').getTime()) / 86400_000)
     return n === 1 ? t('today.yesterday') : t('today.daysAgo', { n })
   }
-  const card = (task: Task, dropHint?: 'above' | 'below', prioMove?: PrioMove) => (
+  const card = (task: Task, dropHint?: 'above' | 'below', prioMove?: PrioMove, fixed?: boolean) => (
     <TodayCard
       task={task}
       dropHint={dropHint}
       prioMove={prioMove}
+      fixed={fixed}
       proj={task.projectId ? projects[task.projectId] : undefined}
       why={task.isMit ? whyFor(task.goalId, goals)?.text : undefined}
       timingSince={timer?.taskId === task.id ? timer.startedAt : undefined}
@@ -805,57 +945,32 @@ export default function Today() {
     .filter((x) => x.timeBlockStart && (x.timeBlockEnd ?? x.timeBlockStart).slice(11, 16) > nowHM)
     .sort((a, b) => a.timeBlockStart!.localeCompare(b.timeBlockStart!))[0]
     ?? openToday.find((x) => x.isMit) ?? openToday[0]
-  const spark = areaPath(mom.series)
   const streak = past && loaded ? streakOf(past, today, dayMark(tasks)) : null
   const streakTip = !streak ? '' : streak.current === 0 ? t('streak.startTip')
     : streak.atRisk ? t('streak.riskTip') : t('streak.tip', { best: streak.best })
 
+  // the last 7 days' marks for the streak card (oldest first, today last)
+  const marks: DayMark[] = Array.from({ length: 7 }, (_, i) => (i === 6 ? dayMark(tasks) : past?.get(addDays(today, i - 6)) ?? 'off'))
+
   return (
     <div className="today-grid">
     <div className="ga-hero">
-      {/* ---- sunrise hero ---- */}
+      <div className="greet page-head today-head">
+        <div>
+          <h1>{t('nav.today')}</h1>
+          <div className="sub">{dateLabel} · {t('today.week', { n: isoWeek(today) })}</div>
+        </div>
+      </div>
+      {/* ---- the header card: greeting, the clock (its bars follow the
+          video), the Today video, the briefing and the command bar ---- */}
       <div className={`hero-card ${videoId || nowPlaying ? 'has-video' : ''}`}>
         <GlowEdge />
         <div className="hero-grid" aria-hidden />
         <div className="hero-scan" aria-hidden />
         <i className="hud-c tl" aria-hidden /><i className="hud-c tr" aria-hidden />
         <i className="hud-c bl" aria-hidden /><i className="hud-c br" aria-hidden />
-        {/* the clock, the date and greeting beside it, and what's next */}
-        <div className="hero-top">
-          <HeroClock done={doneCount} total={tasks.length} />
-          <div className="hero-head">
-            <div className="hero-wm">{dateLabel}</div>
-            <div className="hero-hi">{hello}{name ? `, ${name}` : ''} <Icon name={emoji} size={22} strokeWidth={1.9} className="hero-hi-ic" /></div>
-          </div>
-          {(nextUp || streak) && (
-            <div className="hero-acts">
-              {nextUp && (
-                <button type="button" className="hero-next" onClick={() => openFocus(nextUp)} title={t('focus.startFor', { title: nextUp.title })}>
-                  <span className="hn-k">{t('today.nextUp')}</span>
-                  {nextUp.timeBlockStart ? <span className="hn-time num">{nextUp.timeBlockStart.slice(11, 16)}</span> : nextUp.isMit ? <span className="hn-time hn-star"><Icon name="star" size={13} strokeWidth={2} className="ic-fill" /></span> : null}
-                  <span className="hn-title">{nextUp.title}</span>
-                  <span className="hn-go" aria-hidden><Icon name="play" size={11} strokeWidth={2.6} /></span>
-                </button>
-              )}
-              {/* the day streak (lib/streak.ts) */}
-              {streak && (
-                <span className={`hero-streak ${streak.current ? '' : 'zero'} ${streak.atRisk ? 'risk' : ''} ${streak.today ? 'lit' : ''}`}
-                  role="img" aria-label={`${t('streak.aria', { n: streak.current, best: streak.best })} ${streakTip}`} title={streakTip}>
-                  <Icon name="flame" size={17} strokeWidth={2} className="hs-fire" />
-                  {streak.current > 0 ? (
-                    <>
-                      <b className="hs-n num">{streak.current}</b>
-                      <span className="hs-l">{t(streak.current === 1 ? 'streak.day' : 'streak.days')}</span>
-                      {streak.atRisk
-                        ? <span className="hs-sub">{t('streak.risk')}</span>
-                        : streak.best > streak.current && <span className="hs-sub num">{t('streak.best', { n: streak.best })}</span>}
-                    </>
-                  ) : <span className="hs-l">{t('streak.start')}</span>}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
+        <div className="hero-hi">{hello}{name ? `, ${name}` : ''} <Icon name={emoji} size={22} strokeWidth={1.9} className="hero-hi-ic" /></div>
+        <HeroClock done={doneCount} total={tasks.length} />
         <HeroVideoSlot />
         <div className="hero-brief">
           <div className="bl">
@@ -874,9 +989,12 @@ export default function Today() {
           </div>
           <div className="bt"><Typewriter text={aiBrief ?? (loaded ? briefingText(tasks, overdue.length, t) : '')} typeKey={aiBrief ? `ai:${aiBrief}` : loaded ? 'rule' : 'loading'} /></div>
         </div>
+        <AskBar />
       </div>
 
-      <AskBar />
+      <Kpis done={doneCount} total={tasks.length} focusedMin={focusedMin} nextUp={nextUp} nowMin={nowMin}
+        streak={streak} streakTip={streakTip} marks={marks} mom={mom}
+        onFocus={(x) => openFocus(x)} onOpen={setEditing} onPlan={() => setPlanning(true)} t={t} />
 
       <div className="hero-toprow">
         {reminders.length > 0 && (
@@ -905,7 +1023,17 @@ export default function Today() {
         days (today last, blinking until done). One full-width row: tiles
         share the width and shrink, never wrap or scroll. */}
     <div className="ga-habits">
-      <div className="section-h">{t('today.habits')}</div>
+      <div className="section-h">
+        {t('today.habits')}
+        {mom.streakHabit && mom.streak > 0 && (
+          <button type="button" className="hx-best num" onClick={() => navigate(`/habits/${mom.streakHabit!.id}`)}
+            title={t('hab.best', { name: mom.streakHabit.name, n: mom.streak })} aria-label={t('hab.best', { name: mom.streakHabit.name, n: mom.streak })}>
+            <Icon name="flame" size={13} strokeWidth={2.3} className="hx-best-f" />
+            <span className="hx-best-n">{cleanEmoji(mom.streakHabit.emoji, mom.streakHabit.name)} {mom.streakHabit.name}</span>
+            <b>{mom.streak}</b>
+          </button>
+        )}
+      </div>
       <div className="hx-row">
         {habits.map((h, i) => {
           const hp = Math.min(100, (h.doneToday / h.targetPerDay) * 100)
@@ -942,49 +1070,29 @@ export default function Today() {
       </div>
     </div>
 
-    <div className="ga-side">
-      <div className="section-h">{t('today.overview')}</div>
-      {/* ---- momentum ---- */}
-      <div className="momentum">
-        <div className="m-card m-chart">
-          <div className="ct">{t('ins.weekMomentum')}</div>
-          <div className="cv num">{mom.weekDone} <small>{t('an.tasks')}</small></div>
-          <div className="spark-wrap">
-          <svg viewBox="0 0 160 40" preserveAspectRatio="none" role="img" aria-label={`${mom.weekDone} tasks done this week`}>
-            <defs>
-              <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="var(--accent)" stopOpacity="0.4" />
-                <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d={spark.area} fill="url(#spark)" />
-            <path className="spark-line" pathLength={1} d={spark.line} fill="none" stroke="var(--accent-bright)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx={spark.last[0]} cy={spark.last[1]} r="3.4" fill="var(--amber)" stroke="var(--surface)" strokeWidth="2" />
-          </svg>
-          <span className="spark-ping" aria-hidden style={{ left: `${(spark.last[0] / 160) * 100}%`, top: `${(spark.last[1] / 40) * 100}%` }} />
-          </div>
-        </div>
-        {mom.streakHabit ? (
-          <button className="m-card m-streak m-streak-btn" onClick={() => navigate(`/habits/${mom.streakHabit!.id}`)}>
-            <div className="m-streak-who">{cleanEmoji(mom.streakHabit.emoji, mom.streakHabit.name)} {mom.streakHabit.name}</div>
-            <div className="big num">{mom.streak}</div>
-            <div className="sl">{t(mom.streak === 1 ? 'ins.day' : 'ins.days')} <Icon name="flame" size={11} strokeWidth={2.4} className="ic-in" /></div>
-          </button>
-        ) : (
-          <div className="m-card m-streak">
-            <div className="big num">{mom.streak}</div>
-            <div className="sl">{t(mom.streak === 1 ? 'ins.day' : 'ins.days')} <Icon name="flame" size={11} strokeWidth={2.4} className="ic-in" /></div>
-          </div>
-        )}
-      </div>
+    {/* the day on an hour grid */}
+    <div className="ga-sched">
+      <div className="section-h">{t('sched.title')}</div>
+      <DaySchedule tasks={tasks} now={nowMin} projects={projects} onOpen={setEditing} />
+    </div>
 
+    <div className="ga-side">
       <Insights />
 
     </div>
 
     <div className="ga-tasks">
-      <div className="section-h">
-        {t('today.tasks')}
+      <div className="section-h tasks-h">
+        <span className="th-t">{t('today.tasks')}</span>
+        {tasks.length > 1 && (
+          <div className="view-seg" role="radiogroup" aria-label={t('prio.view')}>
+            {(['time', 'order', 'priority'] as const).map((v) => (
+              <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => pickView(v)}>
+                {t(v === 'time' ? 'prio.byTime' : v === 'order' ? 'prio.myOrder' : 'prio.byPriority')}
+              </button>
+            ))}
+          </div>
+        )}
         {(tasks.length > 0 || focused > 0) && (
           <span className="sec-sum num">
             {t('today.doneOf', { done: doneCount, n: tasks.length })}
@@ -1012,11 +1120,15 @@ export default function Today() {
         <div className="card overdue-card" role="region" aria-label={t('today.overdue')}>
           <div className="overdue-h">
             <span className="overdue-lbl">{t('today.overdue')} <b className="num">{overdue.length}</b></span>
+            <span className="overdue-old num">{t('today.oldest', { age: ago(overdue[overdue.length - 1].due!) })}</span>
+            <button type="button" className="btn overdue-rev" aria-expanded={overdueOpen} onClick={() => setOverdueOpen((o) => !o)}>
+              {overdueOpen ? t('today.hide') : t('today.review')}
+            </button>
             <button type="button" className="btn overdue-all" onClick={() => moveToToday(overdue)}>
               {t(overdue.length === 1 ? 'today.moveOneToday' : 'today.moveAllToday', { n: overdue.length })}
             </button>
           </div>
-          {overdueShown.map((task) => (
+          {overdueOpen && overdueShown.map((task) => (
             <div key={task.id} className="overdue-row">
               <button className="check" onClick={() => toggleTask(task)} aria-label={t('today.markDone', { title: task.title })}>✓</button>
               <button type="button" className="overdue-title" onClick={() => setEditing(task)} title={task.title}>{task.title}</button>
@@ -1026,7 +1138,7 @@ export default function Today() {
               </button>
             </div>
           ))}
-          {overdue.length > OVERDUE_SHOWN && (
+          {overdueOpen && overdue.length > OVERDUE_SHOWN && (
             <button type="button" className="clear-link overdue-more" onClick={() => setShowAllOverdue((v) => !v)}>
               {showAllOverdue ? t('today.showLess') : t('today.showMore', { n: overdue.length - OVERDUE_SHOWN })}
             </button>
@@ -1042,25 +1154,28 @@ export default function Today() {
         </div>
       ) : (
         <>
-          {tasks.length > 1 && (
-            <div className="task-tools">
-              {view === 'priority' && <span className="task-tools-hint">{t('prio.hint')}</span>}
-              <div className="view-seg" role="radiogroup" aria-label={t('prio.view')}>
-                {(['order', 'priority'] as const).map((v) => (
-                  <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => pickView(v)}>
-                    {t(v === 'order' ? 'prio.myOrder' : 'prio.byPriority')}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {view === 'priority' && tasks.length > 1 && (
+            <div className="task-tools"><span className="task-tools-hint">{t('prio.hint')}</span></div>
           )}
           {view === 'priority' && tasks.length > 1 ? (
             <PriorityList tasks={tasks} sensors={sensors} renderCard={card} onCommit={commitPriority} t={t} />
+          ) : view === 'time' ? (
+            <DndContext sensors={sensors}>
+              <SortableContext items={[...tasks].sort(byTime).map((x) => x.id)} strategy={verticalListSortingStrategy}>
+                <div className="card task-panel">
+                  <div className="tstack">
+                    {[...tasks].sort(byTime).map((task) => <Fragment key={task.id}>{card(task, undefined, undefined, true)}</Fragment>)}
+                  </div>
+                </div>
+              </SortableContext>
+            </DndContext>
           ) : (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
               <SortableContext items={tasks.map((x) => x.id)} strategy={verticalListSortingStrategy}>
-                <div className="tstack">
-                  {tasks.map((task) => <Fragment key={task.id}>{card(task)}</Fragment>)}
+                <div className="card task-panel">
+                  <div className="tstack">
+                    {tasks.map((task) => <Fragment key={task.id}>{card(task)}</Fragment>)}
+                  </div>
                 </div>
               </SortableContext>
             </DndContext>

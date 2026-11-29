@@ -51,6 +51,8 @@ export interface Analytics {
   weekPct: number
   weekDone: number
   weekTotal: number
+  /** last week's (Mon–Sun) done %, for "▲ 6 pts vs last week"; null when it had no tasks */
+  lastWeekPct: number | null
   bestStreak: number
   activeGoals: number
   reviewsLogged: number
@@ -93,6 +95,16 @@ export async function computeAnalytics(days = 14, habitWindow = 30): Promise<Ana
     if (e) {
       weekDone += e.done
       weekTotal += e.total
+    }
+  }
+
+  let lastDone = 0
+  let lastTotal = 0
+  for (let i = -7; i < 0; i++) {
+    const e = byDay.get(todayStr(new Date(mon.getTime() + i * 86400_000)))
+    if (e) {
+      lastDone += e.done
+      lastTotal += e.total
     }
   }
 
@@ -181,6 +193,7 @@ export async function computeAnalytics(days = 14, habitWindow = 30): Promise<Ana
     weekPct: weekTotal ? Math.round((weekDone / weekTotal) * 100) : 0,
     weekDone,
     weekTotal,
+    lastWeekPct: lastTotal ? Math.round((lastDone / lastTotal) * 100) : null,
     bestStreak,
     activeGoals,
     reviewsLogged: reviews.length,

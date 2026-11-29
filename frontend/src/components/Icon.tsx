@@ -4,7 +4,7 @@
 // genuinely expressive (mood faces, the AI sparkle) stays emoji on purpose.
 export type IconName =
   | 'today' | 'plan' | 'board' | 'goals' | 'reviews' | 'sketches' | 'stats'
-  | 'settings' | 'search' | 'close' | 'trash' | 'folder' | 'pencil'
+  | 'settings' | 'more' | 'search' | 'close' | 'trash' | 'folder' | 'pencil'
   | 'chevronLeft' | 'chevronRight' | 'plus' | 'check' | 'sparkle' | 'image' | 'move' | 'pin'
   | 'play' | 'pause' | 'stop' | 'timer' | 'down' | 'external' | 'minimise' | 'expand' | 'shrink' | 'reload' | 'copy'
   | 'star' | 'repeat' | 'note' | 'bell' | 'flame' | 'moon' | 'sun' | 'cloudSun' | 'clipboard' | 'paperclip' | 'list' | 'eraser' | 'undo' | 'redo'
@@ -185,6 +185,14 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M12 3.6v2.1M12 18.3v2.1M20.4 12h-2.1M5.7 12H3.6M17.7 6.3l-1.5 1.5M7.8 16.2l-1.5 1.5M17.7 17.7l-1.5-1.5M7.8 7.8 6.3 6.3" />
+    </>
+  ),
+  // the phone tab bar's More (three dots, filled so they read at 22px)
+  more: (
+    <>
+      <circle cx="5.5" cy="12" r="1.7" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" />
+      <circle cx="18.5" cy="12" r="1.7" fill="currentColor" stroke="none" />
     </>
   ),
   search: (

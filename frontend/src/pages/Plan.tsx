@@ -13,6 +13,7 @@ import { useToday } from '../lib/today'
 import { useEscape } from '../lib/escape'
 import Icon from '../components/Icon'
 import { describeRepeat } from '../lib/repeat'
+import { paceOf } from '../lib/pace'
 
 interface DayView {
   date: string
@@ -86,6 +87,11 @@ function DayColumn({
   t: TFn
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: day.date })
+  // finished tasks fold into one "✓ 3 done" line (tap to see them)
+  const [showDone, setShowDone] = useState(false)
+  const done = day.tasks.filter((x) => x.state === 'done').length
+  const shown = showDone ? day.tasks : day.tasks.filter((x) => x.state !== 'done')
+  const open = day.tasks.length - done
   return (
     <div ref={setNodeRef} className={`card day-card ${day.date === today ? 'is-today' : ''} ${isOver ? 'drop-over' : ''}`}>
       <div className="day-h">
@@ -93,12 +99,25 @@ function DayColumn({
           {day.name}{day.date === today ? ` · ${t('common.today')}` : ''}
         </span>
         <span className="n num">{day.date.slice(5)}</span>
+        <span className="day-dn num" aria-hidden>{Number(day.date.slice(8, 10))}</span>
+        {day.tasks.length > 0 && (
+          <span className="day-load num" role="img" aria-label={t('plan.kOf', { done, n: day.tasks.length })}>
+            <span className="dl-l">{open ? t('plan.openN', { n: open }) : t('plan.clear')}</span>
+            <i><b style={{ width: `${(done / day.tasks.length) * 100}%` }} /></i>
+            <span className="dl-n">{done}/{day.tasks.length}</span>
+          </span>
+        )}
       </div>
-      <SortableContext items={day.tasks.map((x) => x.id)} strategy={verticalListSortingStrategy}>
-        {day.tasks.map((task) => (
+      <SortableContext items={shown.map((x) => x.id)} strategy={verticalListSortingStrategy}>
+        {shown.map((task) => (
           <TaskRow key={task.id} task={task} onToggle={() => onToggle(task)} onEdit={() => onEdit(task)} t={t} />
         ))}
       </SortableContext>
+      {done > 0 && (
+        <button type="button" className="day-done" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+          {showDone ? t('plan.hideDone') : <><Icon name="check" size={11} strokeWidth={2.8} className="ic-in" /> {t('plan.doneN', { n: done })}</>}
+        </button>
+      )}
       {day.previews.map((p) => (
         <button key={p.series.id} type="button" className="task-row preview-row" title={`${p.series.timeBlockStart ? p.series.timeBlockStart.slice(11, 16) + ' · ' : ''}${t('plan.previewHint')}`} onClick={() => onPreview(p.series, day.date)}>
           <span className="drag-grip" aria-hidden />
@@ -377,11 +396,12 @@ export default function Plan() {
 
   return (
     <div>
+      <div className="plan-head">
       <div className="greet">
         <h1>{t('plan.title')}</h1>
         <div className="sub">{t('plan.sub', { month: monthName })}</div>
       </div>
-
+      <div className="plan-tools">
       <div className="seg view-toggle">
         <button className={`seg-btn ${view === 'week' ? 'on' : ''}`} onClick={() => setView('week')}>
           <b>{t('plan.week')}</b>
@@ -420,6 +440,43 @@ export default function Plan() {
           )}
         </>
       )}
+      </div>
+      </div>
+
+      {view === 'week' && weekTotal + monthGoals.length > 0 && (() => {
+        // the week at a glance (the Executive row): progress, what's open, month goals' pace, the busiest day
+        const pct = weekTotal ? Math.round((weekDone / weekTotal) * 100) : 0
+        const paces = monthGoals.map((g) => paceOf(g, today)).filter((x) => x !== null)
+        const on = paces.filter((x) => x.state === 'on' || x.state === 'ahead').length
+        const busy = days.reduce<DayView | null>((m, d) => (d.tasks.length > (m?.tasks.length ?? 0) ? d : m), null)
+        return (
+          <div className="kpis plan-kpis">
+            <div className="card kpi kpi-today">
+              <div className="kpi-k"><i className="kd" />{t('plan.kWeek')}</div>
+              <div className="kpi-ring" style={{ ['--p' as string]: pct }} aria-hidden />
+              <div className="kpi-v num">{pct}<small>%</small></div>
+              <div className="kpi-s num">{t('plan.kOf', { done: weekDone, n: weekTotal })}</div>
+            </div>
+            <div className="card kpi kpi-open">
+              <div className="kpi-k"><i className="kd" />{t('plan.kOpen')}</div>
+              <div className="kpi-v num">{weekTotal - weekDone}</div>
+              <div className="kpi-s">{t('plan.kOpenSub')}</div>
+            </div>
+            <div className="card kpi kpi-goals">
+              <div className="kpi-k"><i className="kd" />{t('plan.kGoals')}</div>
+              <div className="kpi-v num">{monthGoals.length}</div>
+              <div className="kpi-s num">{!monthGoals.length ? t('plan.kGoalsNone')
+                : paces.length ? t('plan.kGoalsSub', { on, behind: paces.length - on })
+                  : t('an.avgDone', { n: Math.round(monthGoals.reduce((n, g) => n + g.progress, 0) / monthGoals.length) })}</div>
+            </div>
+            <div className="card kpi kpi-busy">
+              <div className="kpi-k"><i className="kd" />{t('plan.kBusy')}</div>
+              <div className="kpi-v kpi-word">{busy ? busy.name : '—'}</div>
+              <div className="kpi-s num">{busy ? t('plan.kBusySub', { n: busy.tasks.length }) : t('plan.kBusyNone')}</div>
+            </div>
+          </div>
+        )
+      })()}
 
       {monthGoals.length > 0 && (
         <>

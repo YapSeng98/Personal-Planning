@@ -34,7 +34,7 @@ const Ctx = createContext<VideoCtx>({
 
 export const useVideo = () => useContext(Ctx)
 
-interface Box { top: number; left: number; width: number; height: number }
+interface Box { top: number; left: number; width: number; height: number; clipTop: number; clipBottom: number }
 
 export function VideoProvider({ children }: { children: ReactNode }) {
   const [videoId, setVideoId] = useState<string | null>(() => extractYoutubeId(getYoutubeUrl()))
@@ -146,10 +146,20 @@ export function VideoProvider({ children }: { children: ReactNode }) {
     let frame = 0
     const measure = () => {
       const r = slot.getBoundingClientRect()
+      // the part outside what's on view is cut off: above the window's top (the
+      // window scrolls by itself on computers), under the top bar once it's
+      // frosted, below the window's bottom — the player floats above the page
+      // and would otherwise cover the bar and spill over the window's edge
+      let top = 0, bottom = window.innerHeight
+      const main = slot.closest('.shell-main')
+      if (main && getComputedStyle(main).overflowY !== 'visible') { const m = main.getBoundingClientRect(); top = m.top; bottom = m.bottom }
+      const bar = document.querySelector('.app-bar.scrolled')
+      if (bar) top = Math.max(top, bar.getBoundingClientRect().bottom)
+      const clipTop = Math.max(0, Math.round(top - r.top)), clipBottom = Math.max(0, Math.round(r.bottom - bottom))
       setBox((prev) =>
-        prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height
+        prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height && prev.clipTop === clipTop && prev.clipBottom === clipBottom
           ? prev
-          : { top: r.top, left: r.left, width: r.width, height: r.height })
+          : { top: r.top, left: r.left, width: r.width, height: r.height, clipTop, clipBottom })
     }
     const onMove = () => {
       if (frame) return
@@ -170,7 +180,11 @@ export function VideoProvider({ children }: { children: ReactNode }) {
 
   const docked = box !== null
   const style = docked
-    ? { top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, height: `${box.height}px` }
+    ? {
+        top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, height: `${box.height}px`,
+        clipPath: box.clipTop || box.clipBottom ? `inset(${box.clipTop}px 0 ${box.clipBottom}px 0)` : undefined,
+        visibility: box.clipTop + box.clipBottom >= box.height ? 'hidden' as const : undefined,
+      }
     : undefined
 
   return (

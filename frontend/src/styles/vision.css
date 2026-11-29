@@ -79,7 +79,7 @@
   .nav-rail .sync-link .sync-dot { font-size: 0 !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
   /* the floating + and quick apps sit inside the window's corner */
   .fab-desktop { right: calc(var(--v-gap) + 22px) !important; bottom: calc(var(--v-gap) + 22px) !important; }
-  .ql-orbit { right: calc(var(--v-gap) + 28px) !important; bottom: calc(var(--v-gap) + 92px) !important; }
+  .ql-orbit { right: calc(var(--v-gap) + 22px) !important; bottom: calc(var(--v-gap) + 22px) !important; }
 }
 @media (min-width: 1000px) { :root { --v-lane: 6.5rem; } }
 

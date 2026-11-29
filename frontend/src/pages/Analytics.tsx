@@ -34,7 +34,7 @@ export default function Analytics() {
   return (
     <div>
       <div className="greet">
-        <h1>{t('an.title')} 📊</h1>
+        <h1>{t('an.title')}</h1>
         <div className="sub">{t('an.sub')}</div>
       </div>
 
@@ -50,6 +50,15 @@ export default function Analytics() {
           <div className="stat-v num">{d.weekPct}<span className="stat-u">%</span></div>
           <div className="stat-l">{t('an.weekDone')}</div>
           <div className="stat-sub num">{d.weekDone}/{d.weekTotal} {t('an.tasks')}</div>
+          {d.lastWeekPct !== null && d.weekTotal > 0 && (
+            <div className={`stat-delta num ${d.weekPct > d.lastWeekPct ? 'up' : d.weekPct < d.lastWeekPct ? 'down' : ''}`}
+              role="img" title={d.weekPct > d.lastWeekPct ? t('an.vsUp', { n: d.weekPct - d.lastWeekPct })
+                : d.weekPct < d.lastWeekPct ? t('an.vsDown', { n: d.lastWeekPct - d.weekPct }) : t('an.vsSame')}
+              aria-label={d.weekPct > d.lastWeekPct ? t('an.vsUp', { n: d.weekPct - d.lastWeekPct })
+                : d.weekPct < d.lastWeekPct ? t('an.vsDown', { n: d.lastWeekPct - d.weekPct }) : t('an.vsSame')}>
+              {d.weekPct > d.lastWeekPct ? `▲ ${d.weekPct - d.lastWeekPct}` : d.weekPct < d.lastWeekPct ? `▼ ${d.lastWeekPct - d.weekPct}` : '='}
+            </div>
+          )}
         </div>
         <div className="stat-tile">
           <div className="stat-v num">{d.bestStreak}</div>
