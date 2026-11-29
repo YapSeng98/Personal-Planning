@@ -8,6 +8,17 @@ those.
 
 ## 2026-11-29
 
+- **Habits you swipe, beside your year goals.** Under the number cards,
+  one shorter row is split in half: Habits on the left, Year goals on the
+  right. One habit sits big in the middle, with the ones before and after
+  it at the sides. Swipe or drag left and right to move through them
+  (arrows and ← → keys on a laptop, or tap a dot), and it goes round in a
+  loop. Tap the big ring to log a habit. It pops "+1" and turns green when
+  done. Tap the name to open the habit, or + to add one. Year goals show
+  how many you have and their average, and the list scrolls if there are
+  more than fit. On phones, habits come first, then goals, then tasks.
+  [`6eb74d5`](https://github.com/YapSeng98/Personal-Planning/commit/6eb74d5)
+
 - **A more professional layout (Vision Pro + Executive).** The menu now
   shows each page's name under its icon. A glass pill slides to the page
   you open, and the icons grow under the mouse like the Mac's Dock. On
