@@ -8,6 +8,12 @@ those.
 
 ## 2026-11-29
 
+- **Sheets stay above the phone keyboard.** Adding a habit on an iPhone
+  opened its sheet behind the keyboard, so you had to scroll to find it.
+  Sheets now rise above the keyboard, shrink to fit, and go back down
+  when it closes. The habit name field no longer offers "AutoFill Contact".
+  [`1d77bc1`](https://github.com/YapSeng98/Personal-Planning/commit/1d77bc1)
+
 - **Habits you swipe, beside your year goals.** Under the number cards,
   one shorter row is split in half: Habits on the left, Year goals on the
   right. One habit sits big in the middle, with the ones before and after
