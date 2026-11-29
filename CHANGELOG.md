@@ -8,6 +8,14 @@ those.
 
 ## 2026-11-29
 
+- **Calendars show task names.** Plan's month calendar now lists each
+  day's tasks by name, with the time for timed ones and finished ones faded:
+  three per day on a computer or iPad, two on a phone, then "+2" for the
+  rest. Hover one to see its full name. On Today's schedule, short blocks
+  (a 15- or 30-minute task) now show their name and time on one line
+  instead of a thin bar.
+  [`9ed68d8`](https://github.com/YapSeng98/Personal-Planning/commit/9ed68d8)
+
 - **Sheets stay above the phone keyboard.** Adding a habit on an iPhone
   opened its sheet behind the keyboard, so you had to scroll to find it.
   Sheets now rise above the keyboard, shrink to fit, and go back down
