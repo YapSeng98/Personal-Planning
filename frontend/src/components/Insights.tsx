@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
+import { NavLink } from 'react-router-dom'
 import { db, type Goal, onChanged } from '../db/db'
 import { useLang } from '../lib/i18n'
 import { useToday } from '../lib/today'
@@ -23,12 +24,28 @@ export default function Insights() {
     return onChanged(load)
   }, [load])
 
-  if (goals.length === 0) return <aside className="insights" aria-label="Insights" />
+  // Today's right half (2026-11-29, beside the habits): the year goals, their
+  // average, and a way to set one when there are none
+  if (goals.length === 0) return (
+    <aside className="insights" aria-label="Insights">
+      <div className="card ins-card-list ins-empty">
+        <div className="ins-h">{t('ins.yearGoals')}</div>
+        <p>{t('ins.none')}</p>
+        <NavLink to="/goals" className="btn">{t('ins.set')}</NavLink>
+      </div>
+    </aside>
+  )
 
+  const avg = Math.round(goals.reduce((n, g) => n + g.progress, 0) / goals.length)
   return (
     <aside className="insights" aria-label="Insights">
       <div className="card ins-card-list">
-        <div className="ins-h">{t(goals.length === 1 ? 'ins.yearGoal' : 'ins.yearGoals')}</div>
+        <div className="ins-head">
+          <div className="ins-h">{t(goals.length === 1 ? 'ins.yearGoal' : 'ins.yearGoals')}</div>
+          <span className="ins-sum num">{t('ins.avg', { n: goals.length, p: avg })}</span>
+          <span className="ins-ring" style={{ ['--p' as string]: avg }} role="img" aria-label={t('ins.avg', { n: goals.length, p: avg })} />
+        </div>
+        <div className="ins-list">
         {goals.map((g) => {
           const pace = paceOf(g, today)
           return (
@@ -45,6 +62,7 @@ export default function Insights() {
             </div>
           )
         })}
+        </div>
       </div>
     </aside>
   )

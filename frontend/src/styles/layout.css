@@ -431,3 +431,129 @@
 :root[data-sky] .kpi-next { background: linear-gradient(135deg, color-mix(in srgb, var(--k-next) 20%, rgba(24, 26, 48, 0.88)), rgba(18, 20, 38, 0.88) 62%) !important; }
 :root[data-lunar] :is(.kpi, .sched-card, .task-panel) { background: linear-gradient(160deg, rgba(26, 26, 32, 0.9), rgba(10, 10, 14, 0.92)) !important; }
 :root[data-lunar] .kpi-next { background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(10, 10, 14, 0.92) 62%) !important; }
+
+/* ---------------------------------------------------------------------
+   Habits | Year goals, half and half (2026-11-29, the owner's ask; "the
+   height make it small abit"): one row under the number cards, ~250px
+   --------------------------------------------------------------------- */
+.today-grid > .ga-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.ga-split > .hcx, .ga-split .ins-card-list { margin: 0 !important; height: 100%; box-sizing: border-box; }
+.ga-split > .insights { display: block !important; min-width: 0; min-height: 0; }
+.ga-split > .insights > .card { flex: 1; min-width: 0; min-height: 0; }
+/* (.insights is a flex column: without min-height 0 the card never shrinks below its goals, and its height is ignored) */
+@media (min-width: 640px) {
+  .today-grid > .ga-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ga-split > .hcx, .ga-split .ins-card-list { height: 252px; }
+}
+@media (max-width: 999px) {
+  .today-grid > .ga-split { order: 2; margin-top: 1.1rem; }
+  .today-grid > .ga-tasks { order: 3; } .today-grid > .ga-sched { order: 4; }
+}
+@media (min-width: 1000px) {
+  .today-grid, .today-grid:has(.hero-card.has-video) { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px) !important;
+    grid-template-rows: auto auto auto !important; grid-template-areas: "hero hero" "split split" "tasks sched" !important; }
+  .today-grid > .ga-split { grid-area: split; }
+}
+@media (min-width: 1200px) {
+  .today-grid, .today-grid:has(.hero-card.has-video) { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px) !important;
+    grid-template-areas: "hero hero" "split split" "tasks sched" !important; }
+}
+
+/* the habit carousel */
+.hcx { display: flex; flex-direction: column; padding: 14px 16px 10px !important; border-radius: 22px !important; overflow: hidden; }
+.hcx-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hcx-h > b { font-weight: 700; font-size: 1rem; letter-spacing: -0.02em; color: var(--text-1); }
+.hcx-sub { font-size: 0.78rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hcx-h .hx-best { margin-left: auto; max-width: 42%; }
+.hcx-add { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--hairline); cursor: pointer;
+  background: color-mix(in srgb, var(--text-1) 6%, transparent); color: var(--text-1); transition: transform 380ms var(--spring); }
+.hcx-h .hx-best + .hcx-add { margin-left: 0; }
+.hcx-h > .hcx-sub + .hcx-add { margin-left: auto; }
+.hcx-add:active { transform: scale(0.9); }
+.hcx-stage { position: relative; flex: 1; min-height: 168px; margin-top: 2px; perspective: 860px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; outline: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent); mask: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent); }
+.hcx-stage.dragging { cursor: grabbing; }
+.hcx-stage:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 16px; }
+.hcx-card { position: absolute; left: 50%; top: 50%; width: 138px; height: 160px; box-sizing: border-box; padding: 10px 10px 8px; border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; will-change: transform;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--text-1) 9%, var(--surface-2)), var(--surface-2)); border: 1px solid var(--hairline);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent), 0 16px 30px -20px rgba(0, 0, 0, 0.8);
+  transition: transform 560ms var(--spring), opacity 300ms ease; }
+.hcx-card.center { background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 28%, var(--surface-2)), var(--surface-2));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); }
+.hcx-card.done.center { background: linear-gradient(165deg, color-mix(in srgb, var(--ok) 24%, var(--surface-2)), var(--surface-2)); border-color: color-mix(in srgb, var(--ok) 45%, var(--hairline)); }
+.hcx-card:not(.center) { cursor: pointer; }
+.hcx-ring { position: relative; flex: none; width: 62px; height: 62px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform 380ms var(--spring); }
+.hcx-ring:active { transform: scale(0.9); }
+.hcx-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.hcx-ring circle { fill: none; stroke-width: 10; stroke-linecap: round; }
+.hcx-ring .tr { stroke: color-mix(in srgb, var(--text-1) 12%, transparent); }
+.hcx-ring .pr { stroke: var(--accent-bright); transition: stroke-dasharray 600ms var(--spring-soft); }
+.hcx-card.done .hcx-ring .pr { stroke: var(--ok); }
+.hcx-ring .em { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.45rem; line-height: 1; }
+.hcx-ring .pl { position: absolute; left: 50%; top: -2px; transform: translateX(-50%); font-weight: 800; font-size: 0.74rem; color: var(--ok); opacity: 0; pointer-events: none; }
+.hcx-card.pop .em { animation: hcx-pop 520ms var(--spring); }
+.hcx-card.pop .pl { animation: hcx-plus 720ms ease-out; }
+@keyframes hcx-pop { 40% { transform: scale(1.3); } }
+@keyframes hcx-plus { 0% { opacity: 0; transform: translate(-50%, 6px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -20px); } }
+.hcx-name { margin-top: 4px; padding: 0; border: 0; background: none; font: 700 0.8rem/1.2 var(--font-body); color: var(--text-1); cursor: pointer;
+  min-height: 2.4em; display: flex; align-items: center; justify-content: center; max-width: 100%; overflow: hidden; }
+.hcx-card.center .hcx-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hcx-count { font-size: 0.7rem; color: var(--text-2); }
+.hcx-count b { color: var(--text-1); font-weight: 750; }
+.hcx-meta { display: flex; align-items: center; gap: 6px; margin-top: auto; }
+.hcx-streak { display: inline-flex; align-items: center; gap: 2px; font-size: 0.64rem; font-weight: 700; color: var(--k-streak); padding: 2px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--k-streak) 14%, transparent); white-space: nowrap; }
+.hcx-week { display: flex; gap: 2px; }
+.hcx-week i { width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--text-1) 15%, transparent); }
+.hcx-week i.on { background: var(--ok); }
+.hcx-week i.today { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text-1) 45%, transparent); }
+.hcx-card:not(.center) .hcx-meta, .hcx-card:not(.center) .hcx-count { opacity: 0.6; }
+.hcx-arrow { position: absolute; top: 50%; z-index: 200; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--hairline); background: color-mix(in srgb, var(--surface-2) 85%, transparent); color: var(--text-1);
+  transform: translateY(-50%); opacity: 0; transition: opacity 200ms ease, transform 320ms var(--spring); }
+.hcx-arrow.l { left: 4px; } .hcx-arrow.r { right: 4px; }
+.hcx-arrow:disabled { display: none; }
+.hcx-stage:hover .hcx-arrow, .hcx-stage:focus-visible .hcx-arrow { opacity: 1; }
+.hcx-arrow:hover { transform: translateY(-50%) scale(1.1); }
+@media (hover: none) { .hcx-arrow { display: none; } }
+.hcx-dots { display: flex; justify-content: center; gap: 6px; padding: 2px 0 2px; }
+.hcx-dot { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; background: color-mix(in srgb, var(--text-1) 22%, transparent);
+  transition: width 420ms var(--spring), background 200ms ease; }
+.hcx-dot.part { background: color-mix(in srgb, var(--accent-bright) 70%, transparent); }
+.hcx-dot.ok { background: var(--ok); }
+.hcx-dot.on { width: 20px; background: var(--text-1); }
+.hcx-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px dashed var(--hairline); border-radius: 16px;
+  margin-top: 10px; background: none; color: var(--text-2); font: 600 0.88rem var(--font-body); cursor: pointer; }
+.hcx-empty-plus { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text-1) 7%, transparent); color: var(--text-1); }
+@media (max-width: 639px) { .hcx { min-height: 236px; } .hcx-stage { min-height: 176px; } }
+@media (prefers-reduced-motion: reduce) { .hcx-card, .hcx-dot, .hcx-ring .pr { transition: none !important; } .hcx-card.pop .em, .hcx-card.pop .pl { animation: none !important; } }
+
+/* year goals, the right half */
+.ga-split .ins-card-list { display: flex; flex-direction: column; padding: 14px 16px 12px !important; border-radius: 22px !important; }
+.ins-head { display: flex; align-items: center; gap: 10px; }
+.ga-split .ins-head .ins-h { font: 700 1rem var(--font-body) !important; letter-spacing: -0.02em !important; text-transform: none !important; color: var(--text-1) !important; margin: 0 !important; }
+.ins-sum { font-size: 0.78rem; color: var(--text-2); }
+.ins-ring { margin-left: auto; flex: none; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(var(--ok) calc(var(--p, 0) * 1%), color-mix(in srgb, var(--text-1) 12%, transparent) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }
+.ins-list { flex: 1; min-height: 0; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: none; overscroll-behavior: contain; }
+.ins-list::-webkit-scrollbar { display: none; }
+.ga-split .yg-row { margin: 0 !important; padding: 9px 12px; border-radius: 14px; background: color-mix(in srgb, var(--text-1) 4%, transparent); border: 1px solid color-mix(in srgb, var(--text-1) 7%, transparent); }
+.ga-split .yg-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ga-split .yg-title { font-size: 0.86rem !important; font-weight: 650 !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ga-split .yg-pct { font-size: 0.95rem !important; font-weight: 750 !important; letter-spacing: -0.02em; }
+.ga-split .goal-pbar { height: 6px !important; margin: 6px 0 4px !important; }
+.ga-split .pace-line { font-size: 0.72rem !important; margin: 0 !important; }
+.ga-split .ins-empty { align-items: flex-start; gap: 6px; }
+.ga-split .ins-empty p { margin: 6px 0 4px; color: var(--text-2); font-size: 0.88rem; }
+@media (max-width: 639px) { .ga-split .ins-card-list { max-height: 300px; } }
+
+/* sky looks: solid glass (no blur) like the other big panels */
+:root[data-sky] :is(.hcx, .ga-split .ins-card-list) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: linear-gradient(160deg, rgba(36, 38, 66, 0.86), rgba(18, 20, 38, 0.88)) !important; }
+:root[data-lunar] :is(.hcx, .ga-split .ins-card-list) { background: linear-gradient(160deg, rgba(26, 26, 32, 0.9), rgba(10, 10, 14, 0.92)) !important; }
+/* more goals than fit: the list scrolls, its last line fading out says so */
+.ga-split .ins-list { -webkit-mask: linear-gradient(to bottom, #000 calc(100% - 20px), transparent); mask: linear-gradient(to bottom, #000 calc(100% - 20px), transparent); padding-bottom: 14px; }
+.hx-best-e { flex: none; }
+/* phones: the best-streak chip keeps its emoji and number, so the header fits */
+@media (max-width: 639px) { .hcx-h .hx-best-n { display: none; } .hcx-h .hx-best { max-width: none; } }

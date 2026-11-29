@@ -34,6 +34,7 @@ import { moveTasksTo, fromDailyBrief } from '../lib/tasks'
 import PlanTomorrow from '../components/PlanTomorrow'
 import AskBar from '../components/AskBar'
 import DaySchedule from '../components/DaySchedule'
+import HabitCarousel from '../components/HabitCarousel'
 import { PLAN_TOMORROW } from '../lib/command'
 import { openAppFromClick, useShownApps } from '../lib/appWindow'
 
@@ -1019,66 +1020,24 @@ export default function Today() {
       </div>
     </div>
 
-    {/* Habit tiles — tap the ring to log; seven lights show the last 7
-        days (today last, blinking until done). One full-width row: tiles
-        share the width and shrink, never wrap or scroll. */}
-    <div className="ga-habits">
-      <div className="section-h">
-        {t('today.habits')}
-        {mom.streakHabit && mom.streak > 0 && (
-          <button type="button" className="hx-best num" onClick={() => navigate(`/habits/${mom.streakHabit!.id}`)}
-            title={t('hab.best', { name: mom.streakHabit.name, n: mom.streak })} aria-label={t('hab.best', { name: mom.streakHabit.name, n: mom.streak })}>
-            <Icon name="flame" size={13} strokeWidth={2.3} className="hx-best-f" />
-            <span className="hx-best-n">{cleanEmoji(mom.streakHabit.emoji, mom.streakHabit.name)} {mom.streakHabit.name}</span>
-            <b>{mom.streak}</b>
-          </button>
-        )}
-      </div>
-      <div className="hx-row">
-        {habits.map((h, i) => {
-          const hp = Math.min(100, (h.doneToday / h.targetPerDay) * 100)
-          const done = h.doneToday >= h.targetPerDay
-          return (
-            <div key={h.id} className={`hx ${done ? 'done' : ''}`} style={{ ['--i' as string]: i }}>
-              <button
-                className="hx-ring"
-                style={{ ['--p' as string]: hp }}
-                onClick={() => tickHabit(h)}
-                aria-label={`${h.name}: ${h.doneToday} of ${h.targetPerDay} today. Tap to log.`}
-              >
-                <span>{cleanEmoji(h.emoji, h.name)}</span>
-              </button>
-              <button className="hx-name" onClick={() => navigate(`/habits/${h.id}`)} title={t('habit.viewDetail')}>
-                {h.name}
-              </button>
-              <div className="hx-week" role="img" aria-label={t('habit.week7', { n: h.week.filter(Boolean).length })}>
-                {h.week.map((on, d) => (
-                  <i key={d} className={`${on ? 'on' : ''} ${d === 6 ? 'today' : ''}`} />
-                ))}
-              </div>
-              <div className="hx-meta num">
-                <span className="hx-fire"><Icon name="flame" size={11} strokeWidth={2.3} /><b>{h.streak}</b></span>
-                <span className="cnt">{h.doneToday}/{h.targetPerDay}</span>
-              </div>
-            </div>
-          )
-        })}
-        <button className="hx hx-add" style={{ ['--i' as string]: habits.length }} onClick={() => setEditingHabit('new')} aria-label="Add a habit">
-          <span className="plus" aria-hidden />
-          <span className="hx-add-l">{habits.length === 0 ? t('today.addFirstHabit') : t('today.newHabit')}</span>
-        </button>
-      </div>
+    {/* Habits and year goals, half and half (2026-11-29, the owner's ask):
+        the habits as cards you swipe through, the year goals beside them */}
+    <div className="ga-split">
+      <HabitCarousel
+        habits={habits}
+        onTick={tickHabit}
+        onOpen={(h) => navigate(`/habits/${h.id}`)}
+        onAdd={() => setEditingHabit('new')}
+        best={mom.streakHabit ? { name: mom.streakHabit.name, emoji: cleanEmoji(mom.streakHabit.emoji, mom.streakHabit.name), n: mom.streak } : undefined}
+        onBest={() => mom.streakHabit && navigate(`/habits/${mom.streakHabit.id}`)}
+      />
+      <Insights />
     </div>
 
     {/* the day on an hour grid */}
     <div className="ga-sched">
       <div className="section-h">{t('sched.title')}</div>
       <DaySchedule tasks={tasks} now={nowMin} projects={projects} onOpen={setEditing} />
-    </div>
-
-    <div className="ga-side">
-      <Insights />
-
     </div>
 
     <div className="ga-tasks">
