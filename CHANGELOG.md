@@ -6,6 +6,28 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-11-29
+
+- **A more professional layout (Vision Pro + Executive).** The menu now
+  shows each page's name under its icon. A glass pill slides to the page
+  you open, and the icons grow under the mouse like the Mac's Dock. On
+  phones the tab bar has the same sliding pill and five tabs: Today, Plan,
+  Board, Goals and More (Review, Sketches, Stats, Settings). A bar along
+  the top of every page holds Search, the sync light and New task, and
+  shows the page's name once you scroll down. Today starts with your
+  greeting, the clock, your Today video, the briefing and Ask Planner in
+  one card. Under it, four number cards show how much of today is done,
+  what's next (with a Focus button), your day streak and the last 7 days.
+  Your tasks are one list, in time order by default (My order and By
+  priority are still there). Overdue tasks fold into one line until you
+  tap Review. A schedule shows the day's time blocks with a line at the
+  time now, and habits show as rings. Plan shows the week's numbers and
+  how full each day is, and folds finished tasks into "✓ 3 done". Stats
+  shows the change since last week. A playing video no longer covers the
+  top bar when you scroll, and Back returns to the same place on Today on
+  slower devices too.
+  [`f6fb243`](https://github.com/YapSeng98/Personal-Planning/commit/f6fb243)
+
 ## 2026-11-28
 
 - **Custom repeats.** A task's Repeat now offers Every weekday (Mon–Fri) and
