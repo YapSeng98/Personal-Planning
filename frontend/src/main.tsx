@@ -21,6 +21,7 @@ import { applyTheme } from './lib/theme'
 import { applyBg } from './lib/bg'
 import { startGlassLight } from './lib/glassLight'
 import { startUpdates } from './lib/pwaUpdate'
+import { trackKeyboard } from './lib/keyboard'
 
 // iPhone / iPad Safari zooms into any text box under 16px when it's tapped,
 // and the page then no longer fits the screen. maximum-scale=1 stops that
@@ -35,6 +36,7 @@ applyTheme() // before first paint, so the saved theme doesn't flash
 applyBg()
 startUpdates()
 startGlassLight()
+trackKeyboard() // phones: sheets sit above the on-screen keyboard
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

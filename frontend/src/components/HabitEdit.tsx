@@ -58,6 +58,8 @@ export default function HabitEdit({ habit, onClose }: { habit: Habit | null; onC
         <input
           type="text"
           autoFocus
+          autoComplete="off"
+          name="habit-name"
           placeholder={t('habit.namePh')}
           value={name}
           onChange={(e) => setName(e.target.value)}

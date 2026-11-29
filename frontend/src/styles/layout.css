@@ -557,3 +557,15 @@
 .hx-best-e { flex: none; }
 /* phones: the best-streak chip keeps its emoji and number, so the header fits */
 @media (max-width: 639px) { .hcx-h .hx-best-n { display: none; } .hcx-h .hx-best { max-width: none; } }
+
+/* ---------------------------------------------------------------------
+   Touch screens: a sheet sits in the visible area, above the on-screen
+   keyboard (lib/keyboard.ts publishes it as --vvt / --vvh). iOS kept the
+   sheet on the layout viewport, under the keyboard ("need to scroll down
+   only can see"). Without a keyboard the two are the same.
+   --------------------------------------------------------------------- */
+@media (pointer: coarse) {
+  .sheet-backdrop { top: var(--vvt, 0px) !important; bottom: auto !important; height: var(--vvh, 100%) !important; }
+  .sheet-backdrop > .sheet { max-height: min(88vh, 88dvh, calc(var(--vvh, 100dvh) - 12px)); }
+  :root[data-kb] .sheet-backdrop > .sheet { animation: none; }
+}
