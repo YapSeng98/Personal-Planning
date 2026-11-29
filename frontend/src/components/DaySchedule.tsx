@@ -67,13 +67,13 @@ export default function DaySchedule({ tasks, now, projects, onOpen }: {
         <div className="sched-lane">
           {blocks.map((b) => {
             const proj = b.task.projectId ? projects[b.task.projectId] : undefined
-            const tall = b.e - b.s >= 1.25
+            const tall = b.e - b.s >= 0.9
             const span = `${b.task.timeBlockStart!.slice(11, 16)}${b.task.timeBlockEnd ? '–' + b.task.timeBlockEnd.slice(11, 16) : ''}`
             return (
               <button
                 key={b.task.id}
                 type="button"
-                className={`sched-blk ${b.task.state === 'done' ? 'done' : ''} ${tall ? 'tall' : ''} ${nowH >= b.s && nowH < b.e && b.task.state !== 'done' ? 'now' : ''}`}
+                className={`sched-blk ${b.task.state === 'done' ? 'done' : ''} ${tall ? 'tall' : 'short'} ${nowH >= b.s && nowH < b.e && b.task.state !== 'done' ? 'now' : ''}`}
                 style={{
                   top: pct(Math.max(b.s, H0)),
                   height: `calc(${((Math.min(b.e, H1) - Math.max(b.s, H0)) / (H1 - H0)) * 100}% - 2px)`,
@@ -86,7 +86,8 @@ export default function DaySchedule({ tasks, now, projects, onOpen }: {
                 title={`${b.task.title} · ${span}`}
               >
                 <span className="sb-t">{b.task.title}</span>
-                {tall && <span className="sb-s num">{span}{proj ? ` · ${proj.title}` : ''}</span>}
+                {/* a short block: the name and its time on one line, so the name always shows */}
+                {tall ? <span className="sb-s num">{span}{proj ? ` · ${proj.title}` : ''}</span> : <span className="sb-s num">{span}</span>}
               </button>
             )
           })}

@@ -569,3 +569,38 @@
   .sheet-backdrop > .sheet { max-height: min(88vh, 88dvh, calc(var(--vvh, 100dvh) - 12px)); }
   :root[data-kb] .sheet-backdrop > .sheet { animation: none; }
 }
+
+/* ---------------------------------------------------------------------
+   Calendars show the task names (2026-11-29, the owner's ask)
+   --------------------------------------------------------------------- */
+/* Plan → Month: each day lists its tasks (time first), "+N" for the rest */
+.month-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.month-cell { height: auto; min-height: 104px; min-width: 0; justify-content: flex-start; overflow: hidden; }
+.month-cell .mc-habits { margin-top: auto; }
+.month-cell .mc-items { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; min-width: 0; }
+.month-cell .mc-item { display: block; min-width: 0; padding: 1px 5px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
+  font-size: 0.66rem; line-height: 1.35; font-weight: 600; color: var(--text-1);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 2px 0 0 var(--accent-bright); }
+.month-cell .mc-item b { margin-right: 4px; font-weight: 700; color: var(--text-2); }
+.month-cell .mc-item.done { opacity: 0.5; text-decoration: line-through; background: color-mix(in srgb, var(--ok) 12%, transparent); box-shadow: inset 2px 0 0 var(--ok); }
+.month-cell .mc-more { font-size: 0.62rem; font-weight: 700; color: var(--text-2); padding-left: 5px; text-align: left; }
+.month-cell .mc-more.s { display: none; }
+.month-cell .mc-taskbar { margin-top: 5px; }
+@media (max-width: 639px) {
+  .month-cell { min-height: 76px; padding: 4px 3px !important; }
+  .month-cell .mc-item:nth-child(3) { display: none; }
+  .month-cell .mc-more.l { display: none; }
+  .month-cell .mc-more.s { display: block; }
+  .month-cell .mc-item { font-size: 0.54rem; padding: 1px 3px; border-radius: 4px; box-shadow: none; }
+  .month-cell .mc-item b { display: none; }
+  .month-cell .mc-more { font-size: 0.54rem; padding-left: 3px; }
+}
+
+/* Today → Schedule: room for a name in every block — an hour is a little
+   taller, a short block is one line (name + time), and none is thinner
+   than a line of text */
+.sched-hr { height: 38px !important; }
+.sched-blk { min-height: 17px; }
+.sched-blk.short { flex-direction: row; align-items: center; gap: 6px; padding: 0 8px; }
+.sched-blk.short .sb-t { flex: 0 1 auto; font-size: 0.7rem; line-height: 1.2; }
+.sched-blk.short .sb-s { flex: 0 0 auto; font-size: 0.62rem; }

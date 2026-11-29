@@ -34,6 +34,8 @@ interface MonthCell {
   habitsDone: number
   habitsTotal: number
   mood?: Review['mood']
+  /** the day's tasks by name for the calendar (timed ones first, in time order) */
+  items: { id: string; title: string; time?: string; done: boolean }[]
 }
 
 const MOOD_EMOJI: Record<NonNullable<Review['mood']>, string> = { great: '😊', good: '🙂', okay: '😐', bad: '☹️' }
@@ -255,6 +257,16 @@ export default function Plan() {
         done: dayTasks.filter((x) => x.state === 'done').length, total: dayTasks.length,
         habitsDone, habitsTotal: activeHabits.length,
         mood: moodByDate.get(date),
+        items: dayTasks
+          .filter((x) => x.state !== 'cancelled')
+          .sort((a, b) => {
+            const at = a.timeBlockStart?.slice(11, 16), bt = b.timeBlockStart?.slice(11, 16)
+            if (at && bt && at !== bt) return at < bt ? -1 : 1
+            if (at && !bt) return -1
+            if (!at && bt) return 1
+            return byOrder(a, b)
+          })
+          .map((x) => ({ id: x.id, title: x.title, time: x.timeBlockStart?.slice(11, 16), done: x.state === 'done' })),
       })
     }
     setMonthCells(cells)
@@ -532,6 +544,18 @@ export default function Plan() {
                   <span className="mc-num num">{Number(c.date.slice(8, 10))}</span>
                   {c.mood && <span className="mc-mood" aria-hidden>{MOOD_EMOJI[c.mood]}</span>}
                 </span>
+                {/* the day's tasks by name: three on a computer / iPad, two on a phone, then "+N" */}
+                {c.items.length > 0 && (
+                  <span className="mc-items">
+                    {c.items.slice(0, 3).map((it) => (
+                      <span key={it.id} className={`mc-item ${it.done ? 'done' : ''}`} title={`${it.time ? it.time + ' ' : ''}${it.title}`}>
+                        {it.time && <b className="num">{it.time}</b>}{it.title}
+                      </span>
+                    ))}
+                    {c.items.length > 3 && <span className="mc-more l num">+{c.items.length - 3}</span>}
+                    {c.items.length > 2 && <span className="mc-more s num">+{c.items.length - 2}</span>}
+                  </span>
+                )}
                 {c.total > 0 && (
                   <span className="mc-taskbar">
                     <i className={c.done === c.total ? 'done' : 'partial'} style={{ width: `${(c.done / c.total) * 100}%` }} />
