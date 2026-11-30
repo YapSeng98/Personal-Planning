@@ -6,6 +6,20 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-11-30
+
+- **One notification per reminder.** If a device was set up for push
+  reminders, Planner sometimes showed its own notification as a time block
+  started, and the server's push for the same block arrived a minute later,
+  making two. Now the app shows only its in-app banner when it's on screen
+  and leaves the notification to the server. Two tasks with the same name at
+  the same time also send just one reminder. Settings → Reminders now lists
+  every device that gets your reminders (iPhone, Chrome, …, and which one is
+  "This device"), with Remove for ones you no longer use. Each device gets
+  its own notification, so two devices means two. The server half of the
+  same-name fix applies after the next schema.sql run.
+  [`d02a85c`](https://github.com/YapSeng98/Personal-Planning/commit/d02a85c)
+
 ## 2026-11-29
 
 - **Calendars show task names.** Plan's month calendar now lists each
