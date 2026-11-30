@@ -20,7 +20,7 @@ import Icon from '../components/Icon'
 import Select from '../components/Select'
 import {
   LEADS, reminderPrefs, setReminderPrefs, notifySupport, enablePush, disablePush, registerPushQuietly,
-  serverStatus, notify, type ReminderPrefs, type PushResult, type ServerStatus,
+  serverStatus, notify, pushDevices, removePushDevice, type ReminderPrefs, type PushResult, type ServerStatus, type PushDevice,
 } from '../lib/reminders'
 
 const supabaseHost = (() => {
@@ -41,13 +41,18 @@ function RemindersCard({ offlineMode }: { offlineMode: boolean }) {
   const [server, setServer] = useState<ServerStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [test, setTest] = useState<'' | 'ok' | 'no'>('')
+  const [devices, setDevices] = useState<PushDevice[] | null>(null)
 
   useEffect(() => {
     if (!prefs.on || offlineMode || !isAuthed()) return
     let alive = true
     serverStatus().then((st) => { if (alive) setServer(st) })
+    pushDevices().then((d) => { if (alive) setDevices(d) })
     return () => { alive = false }
-  }, [prefs.on, offlineMode])
+  }, [prefs.on, offlineMode, push])
+  async function removeDevice(endpoint: string) {
+    if (await removePushDevice(endpoint)) setDevices((l) => l?.filter((d) => d.endpoint !== endpoint) ?? null)
+  }
 
   function save(p: ReminderPrefs) {
     setReminderPrefs(p)
@@ -113,6 +118,19 @@ function RemindersCard({ offlineMode }: { offlineMode: boolean }) {
                   : perm === 'denied' ? t('rem.blocked') : t('rem.ask')}
           </div>
           {closed && <div className={`ai-status ${closed.ok ? 'ok' : 'err'}`}>{closed.ok ? '✓ ' : ''}{closed.text}</div>}
+          {devices && devices.length > 0 && (
+            <div className="rem-devices">
+              <div className="fl">{t('rem.devices', { n: devices.length })}</div>
+              {devices.map((d) => (
+                <div key={d.endpoint} className="rem-dev">
+                  <span className="rem-dev-k">{t(`rem.dev.${d.kind}`)}{d.mine && <b className="rem-dev-me">{t('rem.thisDevice')}</b>}</span>
+                  <span className="rem-dev-s num">{t('rem.seen', { date: new Date(d.seen).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) })}</span>
+                  {!d.mine && <button type="button" className="btn rem-dev-x" onClick={() => removeDevice(d.endpoint)}>{t('rem.remove')}</button>}
+                </div>
+              ))}
+              {devices.length > 1 && <div className="row-sub">{t('rem.devHint')}</div>}
+            </div>
+          )}
           {support === 'ok' && perm === 'granted' && (
             <div className="rem-test">
               <button className="btn" onClick={sendTest}>{t('rem.test')}</button>

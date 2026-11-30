@@ -98,7 +98,15 @@ export async function upcomingBlocks(): Promise<Reminder[]> {
       })
     }
   }
-  return out
+  // two tasks with the same name at the same time (a doubled repeat, a copy)
+  // are one reminder — the server does the same (due_reminders)
+  const seen = new Set<string>()
+  return out.filter((r) => {
+    const k = `${r.title.trim().toLowerCase()}|${r.start}`
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
 }
 
 function firedTags(): Record<string, number> {
@@ -109,12 +117,24 @@ function firedTags(): Record<string, number> {
   }
 }
 
-/** Show a reminder: in the app if it's in front of you, else as a notification. */
+/** This device gets the server's pushes (registered in the last few days). */
+function pushActive(): boolean {
+  const seen = localStorage.getItem('planner_push_seen')
+  return !!seen && seen >= addDays(todayStr(), -3) && pushable() && 'Notification' in window && Notification.permission === 'granted'
+}
+
+/** Show a reminder: in the app when it's on screen; a system notification
+    only when nothing else will show one. (2026-11-30 — the owner: "why send
+    out two?": the app showed its own notification and the server's push for
+    the same block came a minute later — a second banner on a computer, and
+    a second notification on an iPhone, which doesn't merge them by tag. An
+    iPhone Home Screen app also reports no focus while you look at it.) */
 async function show(r: Reminder, lead: number) {
-  if (document.visibilityState === 'visible' && document.hasFocus()) {
-    window.dispatchEvent(new CustomEvent<Reminder>('planner:reminder', { detail: r }))
-    return
-  }
+  const visible = document.visibilityState === 'visible'
+  if (visible) window.dispatchEvent(new CustomEvent<Reminder>('planner:reminder', { detail: r }))
+  // the server pushes this one to this device (same tag): don't show it twice
+  if (pushActive()) return
+  if (visible && (document.hasFocus() || (isIOS() && standalone()))) return
   await notify(r.title, reminderBody(r, lead), r.tag)
 }
 
@@ -266,6 +286,41 @@ export function registerPushQuietly(force = false) {
   if (!p.on || !pushable() || !isAuthed() || !('Notification' in window) || Notification.permission !== 'granted') return
   if (!force && localStorage.getItem('planner_push_seen') === todayStr()) return
   enablePush().catch(() => {})
+}
+
+/** A device registered for reminders (this account's rows of push_subscriptions). */
+export interface PushDevice {
+  endpoint: string
+  kind: 'apple' | 'chrome' | 'firefox' | 'edge' | 'other'
+  seen: string
+  mine: boolean
+}
+
+/** Every device that gets this account's reminders — each gets its own
+    notification, so two devices = two (Settings lists them). */
+export async function pushDevices(): Promise<PushDevice[] | null> {
+  const sess = isAuthed() ? await syncSession() : null
+  if (!sess) return null
+  const { data, error } = await supabase.from('push_subscriptions').select('endpoint, seen_at').order('seen_at', { ascending: false })
+    .setHeader('Authorization', `Bearer ${sess.token}`)
+  if (error || !data) return null
+  let mine = ''
+  try { mine = (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.endpoint ?? '' } catch { mine = '' }
+  return (data as { endpoint: string; seen_at: string }[]).map((r) => {
+    const host = (() => { try { return new URL(r.endpoint).host } catch { return '' } })()
+    const kind: PushDevice['kind'] = /push\.apple\.com$/.test(host) ? 'apple' : /googleapis\.com$/.test(host) ? 'chrome'
+      : /mozilla\.com$/.test(host) ? 'firefox' : /windows\.com$/.test(host) ? 'edge' : 'other'
+    return { endpoint: r.endpoint, kind, seen: r.seen_at, mine: r.endpoint === mine }
+  })
+}
+
+/** Stop reminders going to another device (one no longer used). A device
+    still in use with reminders on registers again by itself. */
+export async function removePushDevice(endpoint: string): Promise<boolean> {
+  const sess = isAuthed() ? await syncSession() : null
+  if (!sess) return false
+  const { error } = await supabase.rpc('delete_push_subscription', { endpoint }).setHeader('Authorization', `Bearer ${sess.token}`)
+  return !error
 }
 
 export interface ServerStatus {

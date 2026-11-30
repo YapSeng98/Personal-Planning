@@ -1747,7 +1747,11 @@ as $$
     union all
     select * from projected
   )
-  select b.endpoint, b.p256dh, b.auth,
+  -- two tasks with the same name at the same time (a doubled repeat, a copy)
+  -- are one reminder per device, as in the app (lib/reminders.ts) — the
+  -- owner got two (2026-11-30); the first tag is the one kept, every minute
+  select distinct on (b.endpoint, lower(btrim(b.title)), b.start_at)
+         b.endpoint, b.p256dh, b.auth,
          'block:' || b.key_id || ':' || to_char(b.start_at, 'YYYY-MM-DD"T"HH24:MI'),
          b.title,
          to_char(b.start_at, 'HH24:MI') || coalesce('–' || to_char(b.end_at, 'HH24:MI'), '') || ' · ' ||
@@ -1756,6 +1760,7 @@ as $$
     from blocks b
    where b.start_at - make_interval(mins => b.lead_minutes) <= b.local_now
      and b.start_at - make_interval(mins => b.lead_minutes) > b.local_now - interval '10 minutes'
+   order by b.endpoint, lower(btrim(b.title)), b.start_at, 4
 $$;
 
 -- Run every minute by pg_cron (push_setup.sql): send what's due through the

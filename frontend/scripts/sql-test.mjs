@@ -323,6 +323,11 @@ check('…in the device\'s language, with the time', ps.body === '09:00–10:00 
 check('…tagged like the app tags it', ps.tag.endsWith(':2026-10-23T09:00') && d1.find((x) => x.title === 'Gym').tag === `block:${sid}:2026-10-23T09:00`)
 check('not before it\'s due (08:49)', (await due('2026-10-23T00:49:00Z')).length === 0)
 check('still sent a few minutes late (08:58), not after 10 minutes', (await due('2026-10-23T00:58:00Z')).length === 2 && (await due('2026-10-23T01:01:00Z')).length === 0)
+// the same task twice at the same time (a doubled repeat, a copy) is one reminder per device (2026-11-30: the owner got two)
+await push([blk('Stand-up', '2026-10-26', '09:00', '09:15'), blk('Stand-up', '2026-10-26', '09:00', '09:15'), blk('stand-up ', '2026-10-26', '09:00', '09:15'), blk('Client call', '2026-10-26', '09:00', '')])
+const dd = await due('2026-10-26T00:50:00Z')
+check('the same task twice at the same time is one reminder; another task at that time still gets its own', dd.filter((x) => /stand-up/i.test(x.title)).length === 1 && dd.filter((x) => x.title === 'Client call').length === 1, JSON.stringify(dd.map((x) => x.title)))
+check('…and it keeps the same one every minute (so it is sent once)', (await due('2026-10-26T00:51:00Z')).find((x) => /stand-up/i.test(x.title))?.tag === dd.find((x) => /stand-up/i.test(x.title))?.tag)
 // a repeat's last day deleted (the task deleted) → no more reminders; skipped (deleted + cancelled) → it goes on
 const sDel = uuid(), sSkip = uuid()
 await push([
