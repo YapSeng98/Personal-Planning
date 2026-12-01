@@ -6,6 +6,28 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-12-01
+
+- **A new Goals page.** Four numbers on top: overall progress, active goals
+  (and how many need a next step), how many are on pace, and how many are
+  done. Your visions are big cards with a ring and the goals under them.
+  Every other goal is a tidy tile with a progress ring coloured by how it's
+  doing, its parent goal, the target date and whether it's on pace. Tiles
+  are in a useful order: what's still going first, nearest target date
+  first, then goals at 100% with a "Mark done" button. Done and dropped
+  goals fold away under one button. Each level has its own + to add a goal
+  there. **Map** shows the whole tree of what rolls up into what.
+- **Set a goal's progress yourself.** A goal's form now asks where progress
+  comes from: "Its tasks & goals" or "Set it myself". Typing a % on a goal
+  with tasks switches to "Set it myself". That number then stays as you
+  typed it, even if every task added so far is done (steps you haven't
+  created yet no longer make it read 100%), and the goal above it counts
+  your number. It syncs between devices after the next schema.sql run.
+- **Schedule colours.** Today's schedule can colour blocks by **Each** (a
+  different colour per block, so blocks side by side never look the same),
+  **Priority** (like the task list) or **Project**.
+  [`c42db57`](https://github.com/YapSeng98/Personal-Planning/commit/c42db57)
+
 ## 2026-11-30
 
 - **One notification per reminder.** If a device was set up for push
