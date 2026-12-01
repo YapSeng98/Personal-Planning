@@ -546,7 +546,13 @@
 .ga-split .pace-line { font-size: 0.72rem !important; margin: 0 !important; }
 .ga-split .ins-empty { align-items: flex-start; gap: 6px; }
 .ga-split .ins-empty p { margin: 6px 0 4px; color: var(--text-2); font-size: 0.88rem; }
-@media (max-width: 639px) { .ga-split .ins-card-list { max-height: 300px; } }
+/* phones: every goal shown, no inner scrolling — a list that scrolls by
+   itself caught the finger, so the page couldn't scroll back up over it
+   (found by the full test, 2026-12-01) */
+@media (max-width: 639px) {
+  .ga-split .ins-card-list { height: auto !important; max-height: none; }
+  .ga-split .ins-list { overflow: visible; -webkit-mask: none; mask: none; padding-bottom: 0; }
+}
 
 /* sky looks: solid glass (no blur) like the other big panels */
 :root[data-sky] :is(.hcx, .ga-split .ins-card-list) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
@@ -747,3 +753,20 @@
 .sc-dot.priority { background: linear-gradient(90deg, var(--accent) 0 50%, var(--amber) 0); }
 .sc-dot.project { background: var(--ok); }
 .sched-blk { background: color-mix(in srgb, var(--c) 26%, transparent); }
+
+/* ---------------------------------------------------------------------
+   Readability fixes from the accessibility audit (2026-12-01)
+   --------------------------------------------------------------------- */
+/* the schedule's "now" label: white on a deeper red (3.0 → 4.8 : 1) */
+.sched-now b { background: #D33A3A; }
+/* Settings switches in the Cosmic looks: the chosen option's small caption */
+:root[data-bg='cosmic'] .seg-btn.on span { color: rgba(255, 255, 255, 0.78); }
+/* the phone tab bar stays readable over a white note page */
+@media (max-width: 639px) {
+  :root[data-bg='cosmic'] .nav-bottom { background: rgba(22, 24, 44, 0.84) !important; }
+  :root[data-bg='cosmic'] .nav-bottom .nav-link:not(.active) { color: #C9CEEA; }
+}
+/* Reviews' calendar: days outside the month dim, still readable */
+.rcal-day.out { opacity: 0.78; }
+/* Ops: the habit and year-goal cards' titles in Ops's own section style */
+:root[data-bg='ops'] :is(.hcx-h > b, .ga-split .ins-head .ins-h) { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace !important; text-transform: uppercase; letter-spacing: 0.12em !important; font-size: 0.78rem !important; }

@@ -42,20 +42,35 @@ function save(key: string, v: unknown) {
   }
 }
 
-/** On screen in full, and no bigger than it. */
+/** The top bar's buttons (Search, sync, New task — Shell's AppBar) on a
+    computer: the window keeps below them, so New task stays usable while an
+    app is open (2026-12-01: the window covered them). Null on phones. */
+function barBox(): DOMRect | null {
+  const el = document.querySelector('.ab-acts')
+  if (!el || getComputedStyle(el).display === 'none') return null
+  const r = el.getBoundingClientRect()
+  return r.width ? r : null
+}
+
+/** On screen in full, no bigger than it, and clear of the top bar's buttons. */
 function fit(b: Box): Box {
   const vw = window.innerWidth, vh = window.innerHeight
   const w = Math.max(Math.min(b.w, vw - 16), Math.min(MIN_W, vw - 16))
-  const h = Math.max(Math.min(b.h, vh - 16), Math.min(MIN_H, vh - 16))
-  return { w, h, x: Math.min(Math.max(b.x, 8), vw - w - 8), y: Math.min(Math.max(b.y, 8), vh - h - 8) }
+  const x = Math.min(Math.max(b.x, 8), vw - w - 8)
+  const bar = barBox()
+  // under the bar only where it would cover its buttons
+  const top = bar && x < bar.right && x + w > bar.left ? Math.round(bar.bottom) + 10 : 8
+  const h = Math.max(Math.min(b.h, vh - top - 8), Math.min(MIN_H, vh - 16))
+  return { w, h, x, y: Math.min(Math.max(b.y, top), vh - h - 8) }
 }
 
-/** Roomy, nearly the screen's height, beside the add / quick-apps buttons
-    rather than over them. */
+/** Roomy, nearly the screen's height, beside the quick-apps button and
+    under the top bar rather than over them. */
 function defaultBox(): Box {
   const vw = window.innerWidth, vh = window.innerHeight
-  const w = Math.min(720, vw - 140), h = vh - 48
-  return fit({ w, h, x: vw - w - 112, y: 24 })
+  const w = Math.min(720, vw - 140)
+  const top = (barBox()?.bottom ?? 14) + 10
+  return fit({ w, h: vh - top - 24, x: vw - w - 112, y: top })
 }
 
 /** `b` with the given edge (or corner) dragged by dx, dy — the opposite
@@ -66,7 +81,11 @@ function resized(b: Box, edge: Edge, dx: number, dy: number): Box {
   if (edge.includes('e')) w = Math.min(Math.max(b.w + dx, MIN_W), vw - b.x - 8)
   if (edge.includes('s')) h = Math.min(Math.max(b.h + dy, MIN_H), vh - b.y - 8)
   if (edge.includes('w')) { x = Math.min(Math.max(b.x + dx, 8), b.x + b.w - MIN_W); w = b.x + b.w - x }
-  if (edge.includes('n')) { y = Math.min(Math.max(b.y + dy, 8), b.y + b.h - MIN_H); h = b.y + b.h - y }
+  if (edge.includes('n')) {
+    const bar = barBox()
+    const top = bar && x < bar.right && x + w > bar.left ? Math.round(bar.bottom) + 10 : 8
+    y = Math.min(Math.max(b.y + dy, top), b.y + b.h - MIN_H); h = b.y + b.h - y
+  }
   return { x, y, w, h }
 }
 
@@ -102,6 +121,9 @@ export default function AppWindow() {
       setApps((l) => (l.some((a) => a.url === app.url) ? l : [...l, app]))
       setActive(app.url)
       setMinimised(false)
+      // placed now that the page (and its top bar) is drawn: the first guess
+      // was made before it, so it couldn't keep clear of the bar
+      setBox((b) => (load(BOX_KEY) ? fit(b) : defaultBox()))
     }
     const mq = window.matchMedia(PHONE)
     const onPhone = () => setPhone(mq.matches)

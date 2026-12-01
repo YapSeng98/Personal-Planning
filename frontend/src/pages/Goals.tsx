@@ -180,7 +180,10 @@ export default function Goals() {
           patchFrom({ ...opened, progressManual: opened.progressManual ? 1 : 0 }, goal, ['title', 'whyItMatters', 'type', 'parentId', 'targetDate', 'status', 'progress', 'progressManual']))
         if (opened.parentId && opened.parentId !== saved?.parentId) await rollUpGoal(opened.parentId)
       } else {
-        await writeAndQueue(db.goals, 'goal', goal)
+        // a new goal sends progressManual only when it's set by hand: the
+        // default needn't wait for a database that doesn't have the field yet
+        const { progressManual, ...rest } = goal
+        await writeAndQueue(db.goals, 'goal', progressManual ? goal : rest)
       }
       await rollUpGoal(goal.id) // refresh: from linked tasks if any, then ancestors
       setOpen(false)

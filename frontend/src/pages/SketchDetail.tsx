@@ -510,6 +510,7 @@ export default function SketchDetail() {
     if (!el) return
     const img = document.createElement('img')
     img.src = dataUrl
+    img.alt = '' // a picture in a note: screen readers skip it (the accessibility audit, 2026-12-01)
     el.appendChild(img)
     el.appendChild(document.createElement('br'))
     await saveText({ html: el.innerHTML })
@@ -542,6 +543,7 @@ export default function SketchDetail() {
     // New files are added to the note as stored now (not to this screen's
     // copy), so files another device attached meanwhile stay.
     if (added.length || insertedImage) {
+      if (insertedImage) editorRef.current?.querySelectorAll('img:not([alt])').forEach((i) => i.setAttribute('alt', ''))
       await saveText({ html: insertedImage ? editorRef.current?.innerHTML : undefined, att: added.length ? { up: added } : undefined })
     }
   }
@@ -599,6 +601,7 @@ export default function SketchDetail() {
     // it two or three times too big. Tap it to resize.
     const placed = [...el.querySelectorAll('img')].reverse().find((i) => i.getAttribute('src') === dataUrl)
     if (placed) placed.style.width = `${Math.round(cssWidth)}px`
+    el.querySelectorAll('img:not([alt])').forEach((i) => i.setAttribute('alt', ''))
     await saveText({ html: el.innerHTML })
   }
 
