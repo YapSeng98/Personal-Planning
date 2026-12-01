@@ -34,7 +34,7 @@ ITEM_FIELDS = {'checklist', 'focusLog'}
 # know these, so their pushes never claim them (all_fields below) — or an old
 # device saving a note would unpin it. A new field goes in TABLES *and* here
 # (and in LATER_FIELDS in frontend/src/sync/fields.ts).
-LATER = {'drawing': ['pinned'], 'task': ['checklist', 'focusLog']}
+LATER = {'drawing': ['pinned'], 'task': ['checklist', 'focusLog'], 'goal': ['progressManual']}
 
 TABLES = [
     ('task', 'tasks', [
@@ -79,6 +79,7 @@ TABLES = [
         ('lifeArea', 'life_area', "nullif(p->>'lifeArea', '')"),
         ('whyItMatters', 'why_it_matters', "nullif(p->>'whyItMatters', '')"),
         ('progress', 'progress', "coalesce(nullif(p->>'progress', '')::int, 0)"),
+        ('progressManual', 'progress_manual', "coalesce(nullif(p->>'progressManual', '')::boolean, false)"),
         ('status', 'status', "coalesce(nullif(p->>'status', ''), 'not_started')"),
         ('targetDate', 'target_date', "nullif(p->>'targetDate', '')::date"),
         ('deleted', 'deleted', "coalesce(nullif(p->>'deleted', '')::boolean, false)"),

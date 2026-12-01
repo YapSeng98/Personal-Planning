@@ -2,6 +2,36 @@ import { type Task, type Project } from '../db/db'
 import { projectColorVar } from '../lib/projectColors'
 import { hm } from '../lib/timer'
 import { useLang } from '../lib/i18n'
+import { useState } from 'react'
+
+/** How the schedule colours its blocks (2026-12-01 — the owner: "make it can
+    change color, so can differentiate": three tasks of one project were three
+    identical green blocks). Each = a colour per block in time order, so
+    neighbours always differ; priority = the task list's stripes; project =
+    the project's colour. Per device. */
+export type SchedColor = 'each' | 'priority' | 'project'
+const KEY = 'planner_sched_color'
+export function useSchedColor(): [SchedColor, (c: SchedColor) => void] {
+  const read = (): SchedColor => { const v = localStorage.getItem(KEY); return v === 'priority' || v === 'project' ? v : 'each' }
+  const [c, setC] = useState<SchedColor>(read)
+  return [c, (v) => { localStorage.setItem(KEY, v); setC(v) }]
+}
+/** distinct, readable on dark and light glass; neighbours far apart on the wheel */
+const EACH = ['#7C83FF', '#2EC4B6', '#FF9F43', '#FF6FA8', '#5CC8FF', '#B07CFF', '#9BD65A', '#FF7A59']
+const byPriority = (p: number) => (p <= 2 ? 'var(--accent)' : p === 3 ? 'var(--amber)' : 'var(--ok)')
+
+export function SchedColorPick({ value, onChange }: { value: SchedColor; onChange: (c: SchedColor) => void }) {
+  const { t } = useLang()
+  return (
+    <div className="view-seg sched-color" role="radiogroup" aria-label={t('sched.colorBy')} title={t('sched.colorBy')}>
+      {(['each', 'priority', 'project'] as const).map((v) => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+          <i className={`sc-dot ${v}`} aria-hidden />{t(`sched.c.${v}`)}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 /** Hours as a number (9.5 = 09:30) from a task's "YYYY-MM-DDTHH:MM". */
 const hours = (s: string) => Number(s.slice(11, 13)) + Number(s.slice(14, 16)) / 60
@@ -38,8 +68,9 @@ function layout(tasks: Task[]): Block[] {
 
 /** Today's time blocks on an hour grid, with a line at the time now. A block
     opens its task. */
-export default function DaySchedule({ tasks, now, projects, onOpen }: {
+export default function DaySchedule({ tasks, now, projects, onOpen, color = 'each' }: {
   tasks: Task[]
+  color?: SchedColor
   /** minutes since midnight, updated by the page */
   now: number
   projects: Record<string, Project>
@@ -65,8 +96,9 @@ export default function DaySchedule({ tasks, now, projects, onOpen }: {
           <div key={i} className="sched-hr"><span className="num">{pad(H0 + i)}:00</span></div>
         ))}
         <div className="sched-lane">
-          {blocks.map((b) => {
+          {blocks.map((b, bi) => {
             const proj = b.task.projectId ? projects[b.task.projectId] : undefined
+            const c = color === 'each' ? EACH[bi % EACH.length] : color === 'priority' ? byPriority(b.task.priority) : proj ? projectColorVar(proj.color) : 'var(--accent)'
             const tall = b.e - b.s >= 0.9
             const span = `${b.task.timeBlockStart!.slice(11, 16)}${b.task.timeBlockEnd ? '–' + b.task.timeBlockEnd.slice(11, 16) : ''}`
             return (
@@ -79,7 +111,7 @@ export default function DaySchedule({ tasks, now, projects, onOpen }: {
                   height: `calc(${((Math.min(b.e, H1) - Math.max(b.s, H0)) / (H1 - H0)) * 100}% - 2px)`,
                   left: `${(b.col / b.cols) * 100}%`,
                   width: `calc(${100 / b.cols}% - 3px)`,
-                  ['--c' as string]: proj ? projectColorVar(proj.color) : 'var(--accent)',
+                  ['--c' as string]: c,
                 }}
                 onClick={() => onOpen(b.task)}
                 aria-label={`${b.task.title}, ${span}`}

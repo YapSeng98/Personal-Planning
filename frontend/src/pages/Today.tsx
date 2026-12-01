@@ -33,7 +33,7 @@ import { spentHours, minutesByDay, stepCount } from '../lib/items'
 import { moveTasksTo, fromDailyBrief } from '../lib/tasks'
 import PlanTomorrow from '../components/PlanTomorrow'
 import AskBar from '../components/AskBar'
-import DaySchedule from '../components/DaySchedule'
+import DaySchedule, { SchedColorPick, useSchedColor } from '../components/DaySchedule'
 import HabitCarousel from '../components/HabitCarousel'
 import { PLAN_TOMORROW } from '../lib/command'
 import { openAppFromClick, useShownApps } from '../lib/appWindow'
@@ -652,6 +652,7 @@ export default function Today() {
   // overdue: one line until you open it
   const [overdueOpen, setOverdueOpen] = useState(false)
   const nowMin = useMinute()
+  const [schedColor, setSchedColor] = useSchedColor()
   const [wrapHidden, setWrapHidden] = useState(() => localStorage.getItem('planner_wrap_hidden') === todayStr())
   const timer = useRunningTimer()
   const [reminders, setReminders] = useState<Reminder[]>([])
@@ -1036,8 +1037,8 @@ export default function Today() {
 
     {/* the day on an hour grid */}
     <div className="ga-sched">
-      <div className="section-h">{t('sched.title')}</div>
-      <DaySchedule tasks={tasks} now={nowMin} projects={projects} onOpen={setEditing} />
+      <div className="section-h sched-sh">{t('sched.title')}<SchedColorPick value={schedColor} onChange={setSchedColor} /></div>
+      <DaySchedule tasks={tasks} now={nowMin} projects={projects} onOpen={setEditing} color={schedColor} />
     </div>
 
     <div className="ga-tasks">

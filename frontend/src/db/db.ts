@@ -118,6 +118,10 @@ export interface Goal {
   lifeArea?: string
   whyItMatters?: string
   progress: number
+  /** progress is set by hand (2026-12-01, the owner: "I need to adjust the
+      percentage and can't" — tasks not made yet mustn't read as 100%): the
+      roll-up leaves it alone; it still counts in its parent's */
+  progressManual?: 0 | 1
   status: 'not_started' | 'in_progress' | 'at_risk' | 'completed' | 'abandoned'
   targetDate?: string
   deleted: 0 | 1
@@ -909,6 +913,8 @@ export async function rollUpGoal(goalId: string) {
   while (id && depth++ < 11) {
     const g: Goal | undefined = await db.goals.get(id)
     if (!g) break
+    // set by hand: keep the owner's number, go on to its parent
+    if (g.progressManual) { id = g.parentId; continue }
     const children = await db.goals.where('parentId').equals(id).and((c) => !c.deleted).toArray()
     const tasks = await db.tasks
       .where('goalId').equals(id)

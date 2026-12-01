@@ -116,11 +116,14 @@ create table if not exists public.goals (
   life_area text,
   why_it_matters text,
   progress int not null default 0,
+  progress_manual boolean not null default false,
   status text not null default 'not_started',
   target_date date,
   deleted boolean not null default false,
   updated_at timestamptz not null default now()
 );
+-- progress_manual (2026-12-01): progress set by hand — recalc_goal leaves it
+alter table public.goals add column if not exists progress_manual boolean not null default false;
 alter table public.goals enable row level security;
 drop policy if exists "own rows" on public.goals;
 create policy "own rows" on public.goals for all
@@ -508,6 +511,12 @@ begin
 
   v_id := p_goal_id;
   while v_id is not null and depth < 11 loop
+    -- progress set by hand: keep it, go on to the parent
+    if exists (select 1 from public.goals where id = v_id and progress_manual) then
+      select parent_id into v_id from public.goals where id = v_id;
+      depth := depth + 1;
+      continue;
+    end if;
     select coalesce(sum(progress), 0), count(*)
       into v_sum, v_parts
       from public.goals
@@ -826,7 +835,7 @@ begin
         -- new record: insert every column, but stamp edit times only on the
         -- fields this device actually filled — an empty field it never wrote
         -- must not outrank another device's earlier edit of that field
-        insert into public.goals (id, user_id, edited_at, field_times, title, type, parent_id, life_area, why_it_matters, progress, status, target_date, deleted)
+        insert into public.goals (id, user_id, edited_at, field_times, title, type, parent_id, life_area, why_it_matters, progress, progress_manual, status, target_date, deleted)
         values (rid, auth.uid(), edited_ts,
             coalesce((select jsonb_object_agg(f, coalesce((fts->>f)::bigint, edited_ms)) from unnest(flds) f), '{}'::jsonb),
             coalesce(nullif(p->>'title', ''), ''),
@@ -835,6 +844,7 @@ begin
             nullif(p->>'lifeArea', ''),
             nullif(p->>'whyItMatters', ''),
             coalesce(nullif(p->>'progress', '')::int, 0),
+            coalesce(nullif(p->>'progressManual', '')::boolean, false),
             coalesce(nullif(p->>'status', ''), 'not_started'),
             nullif(p->>'targetDate', '')::date,
             coalesce(nullif(p->>'deleted', '')::boolean, false))
@@ -868,6 +878,7 @@ begin
             life_area = case when 'lifeArea' = any(win) then nullif(p->>'lifeArea', '') else life_area end,
             why_it_matters = case when 'whyItMatters' = any(win) then nullif(p->>'whyItMatters', '') else why_it_matters end,
             progress = case when 'progress' = any(win) then coalesce(nullif(p->>'progress', '')::int, 0) else progress end,
+            progress_manual = case when 'progressManual' = any(win) then coalesce(nullif(p->>'progressManual', '')::boolean, false) else progress_manual end,
             status = case when 'status' = any(win) then coalesce(nullif(p->>'status', ''), 'not_started') else status end,
             target_date = case when 'targetDate' = any(win) then nullif(p->>'targetDate', '')::date else target_date end,
             deleted = case when 'deleted' = any(win) then coalesce(nullif(p->>'deleted', '')::boolean, false) else deleted end,
@@ -1201,7 +1212,7 @@ begin
   end;
   select jsonb_build_object(
       'cursor', pg_current_snapshot()::text,
-      'fields', '{"task": ["title", "notes", "state", "priority", "due", "timeBlockStart", "timeBlockEnd", "estimatedHours", "actualHours", "goalId", "projectId", "isMit", "sortOrder", "reminderDaysBefore", "recurrence", "seriesId", "checklist", "focusLog", "deleted"], "habit": ["name", "emoji", "frequency", "targetPerDay", "active", "deleted"], "habit_log": ["habitId", "date", "count", "deleted"], "goal": ["title", "type", "parentId", "lifeArea", "whyItMatters", "progress", "status", "targetDate", "deleted"], "review": ["type", "periodStart", "periodEnd", "wins", "failures", "lesson", "mood", "energy", "nextPriorities", "attachments", "deleted"], "project": ["title", "color", "archived", "deleted"], "drawing": ["title", "kind", "dataUrl", "text", "format", "attachments", "folderId", "pinned", "deleted"], "folder": ["name", "parentId", "cover", "coverY", "coverH", "deleted"]}'::jsonb,
+      'fields', '{"task": ["title", "notes", "state", "priority", "due", "timeBlockStart", "timeBlockEnd", "estimatedHours", "actualHours", "goalId", "projectId", "isMit", "sortOrder", "reminderDaysBefore", "recurrence", "seriesId", "checklist", "focusLog", "deleted"], "habit": ["name", "emoji", "frequency", "targetPerDay", "active", "deleted"], "habit_log": ["habitId", "date", "count", "deleted"], "goal": ["title", "type", "parentId", "lifeArea", "whyItMatters", "progress", "progressManual", "status", "targetDate", "deleted"], "review": ["type", "periodStart", "periodEnd", "wins", "failures", "lesson", "mood", "energy", "nextPriorities", "attachments", "deleted"], "project": ["title", "color", "archived", "deleted"], "drawing": ["title", "kind", "dataUrl", "text", "format", "attachments", "folderId", "pinned", "deleted"], "folder": ["name", "parentId", "cover", "coverY", "coverH", "deleted"]}'::jsonb,
       'records', coalesce(jsonb_agg(rec), '[]'::jsonb))
     into res
     from (
@@ -1249,7 +1260,7 @@ begin
         'data', jsonb_build_object(
           'title', title, 'type', type, 'parentId', parent_id,
           'lifeArea', life_area, 'whyItMatters', why_it_matters, 'progress', progress,
-          'status', status, 'targetDate', target_date,
+          'progressManual', progress_manual, 'status', status, 'targetDate', target_date,
           'rev', rev, 'updatedAt', (extract(epoch from coalesce(edited_at, updated_at)) * 1000)::bigint)) as rec
         from public.goals
        where user_id = auth.uid()

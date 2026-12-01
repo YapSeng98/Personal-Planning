@@ -612,3 +612,138 @@
 .rem-dev-me { font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .rem-dev-s { font-size: 0.76rem; color: var(--text-2); white-space: nowrap; }
 .rem-dev-x { padding: 0.3rem 0.7rem !important; font-size: 0.76rem !important; }
+
+/* ---------------------------------------------------------------------
+   Goals (2026-12-01 — the owner: "more creative and more attractive",
+   "arrange the card"): the numbers, Cards / Map, Vision as big cards,
+   every other level as even tiles in the order that matters
+   --------------------------------------------------------------------- */
+.goals-kpis { margin-bottom: 0.4rem; }
+/* + Goal sits under the subtitle, clear of the top bar */
+.goals-head { flex-direction: column; align-items: flex-start !important; }
+.goals-head > .btn { order: 2; }
+/* phones: the four numbers as one compact strip, so the goals come sooner */
+@media (max-width: 639px) {
+  .goals-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+  .goals-kpis .kpi { min-height: 0 !important; padding: 10px 8px !important; border-radius: 16px !important; align-items: center; text-align: center; }
+  .goals-kpis .kpi-ring, .goals-kpis .kpi-s { display: none !important; }
+  .goals-kpis .kpi-k { font-size: 0.56rem; letter-spacing: 0.05em; justify-content: center; }
+  .goals-kpis .kpi-k .kd { display: none; }
+  .goals-kpis .kpi-v { font-size: 1.35rem; padding-top: 4px; }
+  .goals-tools-hint { display: none; }
+}
+@media (max-width: 999px) { .goals-kpis .kpi-next, .goals-kpis .kpi-week { grid-column: auto; order: 0; } }
+.goals-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 1.2rem 0 0.2rem; }
+.goals-tools-hint { font-size: 0.8rem; color: var(--text-3); }
+.goals-level { margin-top: 1.4rem; }
+.goals-lvl-h { display: flex !important; align-items: center; gap: 10px; }
+.goals-lvl-h .gl-name { font-weight: 700; }
+.gl-count { font-size: 0.72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--text-1) 9%, transparent); color: var(--text-2); }
+.gl-bar { width: 90px; height: 5px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--text-1) 10%, transparent); }
+.gl-bar i { display: block; height: 100%; border-radius: 5px; background: var(--accent-bright); }
+.gl-avg { font-size: 0.74rem; font-weight: 600; color: var(--text-2); }
+.gl-add { margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--hairline); background: color-mix(in srgb, var(--text-1) 6%, transparent); color: var(--text-1); transition: transform 380ms var(--spring); }
+.gl-add:hover { transform: scale(1.08); } .gl-add:active { transform: scale(0.92); }
+.goals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: stretch; }
+.goals-grid.vision-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+
+/* the ring: how the goal is doing, in colour */
+.gring { --gc: var(--accent-bright); position: relative; flex: none; display: grid; place-items: center; border-radius: 50%; }
+.gring::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--gc) calc(var(--p, 0) * 1%), color-mix(in srgb, var(--text-1) 11%, transparent) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+.gring b { position: relative; font-size: 0.82rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-1); }
+.gring b small { font-size: 0.62em; font-weight: 700; color: var(--text-2); margin-left: 1px; }
+.gring.done { --gc: var(--ok); } .gring.behind { --gc: #FFB067; } .gring.late { --gc: var(--danger); }
+.gring.none { --gc: color-mix(in srgb, var(--accent-bright) 70%, var(--text-2)); } .gring.dropped { --gc: var(--text-3); }
+
+/* a goal tile */
+.goals-grid .goal-card { --gc: var(--accent-bright); margin: 0 !important; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px !important; border-radius: 20px !important;
+  background-image: linear-gradient(150deg, color-mix(in srgb, var(--gc) 13%, transparent), transparent 55%) !important; }
+.goals-grid .goal-card.gc-done { --gc: var(--ok); } .goals-grid .goal-card.gc-behind { --gc: #FFB067; } .goals-grid .goal-card.gc-late { --gc: var(--danger); }
+.goals-grid .goal-card.gc-none { --gc: var(--text-3); } .goals-grid .goal-card.closed { opacity: 0.72; }
+.goals-grid .goal-card .goal-open { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ring text" "bar bar" "foot foot"; align-items: center; gap: 12px 14px; text-align: left; }
+.goals-grid .goal-card .gring { grid-area: ring; }
+.gc-text { grid-area: text; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gc-text .t { font-weight: 700; font-size: 0.98rem; line-height: 1.25; color: var(--text-1); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gc-parent { font-size: 0.74rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-text .goal-why { font-size: 0.78rem; }
+.goals-grid .goal-card .goal-pbar { grid-area: bar; margin: 0 !important; }
+.gc-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.gc-status { font-size: 0.74rem; font-weight: 600; color: var(--text-2); }
+.gc-date { font-size: 0.74rem; color: var(--text-3); white-space: nowrap; }
+.goals-grid .goal-stalled { margin-top: auto; padding: 6px 6px 6px 12px; border-radius: 12px; font-size: 0.78rem; }
+.goals-grid .goal-stalled .goal-step { padding: 0.28rem 0.7rem !important; font-size: 0.74rem !important; gap: 4px; }
+.goal-reached { border-color: color-mix(in srgb, var(--ok) 40%, transparent) !important; background: color-mix(in srgb, var(--ok) 9%, transparent) !important; color: var(--ok); }
+
+/* Vision: the big ones — a big ring, the why, what rolls up into it; each its own colour */
+.vision-card { --vh: var(--accent); padding: 20px 22px !important; border-radius: 24px !important;
+  background-image: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--vh) 26%, transparent), transparent 62%) !important; }
+.vision-grid > .vision-card:nth-child(4n + 2) { --vh: #5CC8FF; }
+.vision-grid > .vision-card:nth-child(4n + 3) { --vh: #FF9F43; }
+.vision-grid > .vision-card:nth-child(4n + 4) { --vh: #FF6FA8; }
+.goals-grid .vision-card .goal-open { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 18px; text-align: left; }
+.vision-card .gring { --gc: var(--vh); }
+.vision-card .gring.done { --gc: var(--ok); }
+.vision-card .gring b { font-size: 1.15rem; }
+.vision-card .gring::before { -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
+.vc-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.vc-title { font-size: 1.18rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; color: var(--text-1); }
+.vc-why { font-size: 0.84rem; font-style: italic; color: var(--text-2); }
+.vc-meta { font-size: 0.74rem; color: var(--text-3); }
+.vc-kids { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.vc-kid { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--hairline); background: color-mix(in srgb, var(--text-1) 6%, transparent); color: var(--text-1); font-size: 0.76rem; font-weight: 600; }
+.vc-kid-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.vc-kid b { color: var(--vh); font-weight: 800; }
+.vc-more { font-size: 0.74rem; color: var(--text-3); align-self: center; }
+
+/* done and dropped, folded away */
+.goals-done { margin-top: 12px; }
+.goals-done summary { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; list-style: none;
+  border: 1px solid var(--hairline); background: color-mix(in srgb, var(--text-1) 5%, transparent); color: var(--text-2); font-size: 0.8rem; font-weight: 600; }
+.goals-done summary::-webkit-details-marker { display: none; }
+.goals-done summary::before { content: '▸'; transition: transform 300ms var(--spring); }
+.goals-done[open] summary::before { transform: rotate(90deg); }
+.goals-done[open] > .goals-grid { margin-top: 12px; }
+
+/* the Map: what rolls up into what */
+.goals-map { margin-top: 1rem !important; padding: 18px 20px !important; border-radius: 22px !important; }
+.gt-tree, .gt-kids { list-style: none; margin: 0; padding: 0; }
+.gt-kids { margin-left: 22px; padding-left: 20px; border-left: 1.5px dashed color-mix(in srgb, var(--text-1) 16%, transparent); }
+.gt-item { position: relative; }
+.gt-kids > .gt-item::before { content: ''; position: absolute; left: -20px; top: 27px; width: 16px; border-top: 1.5px dashed color-mix(in srgb, var(--text-1) 16%, transparent); }
+.gt-item.root + .gt-item.root { margin-top: 12px; }
+.gt-node { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; margin: 5px 0; padding: 8px 14px 8px 8px; border-radius: 16px; cursor: pointer; text-align: left;
+  border: 1px solid var(--hairline); background: color-mix(in srgb, var(--text-1) 5%, transparent); color: var(--text-1); transition: transform 380ms var(--spring), background 160ms ease; }
+.gt-node:hover { background: color-mix(in srgb, var(--text-1) 9%, transparent); transform: translateX(3px); }
+.gt-node.closed { opacity: 0.6; }
+.gt-node .gring b { font-size: 0.7rem; }
+.gt-item.root > .gt-node .gring b { font-size: 0.78rem; }
+.gt-text { display: flex; flex-direction: column; min-width: 0; }
+.gt-lvl { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); }
+.gt-title { font-weight: 650; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-item.root > .gt-node .gt-title { font-size: 1rem; font-weight: 750; }
+.gt-pace { margin-left: 6px; }
+@media (max-width: 639px) {
+  .gt-kids { margin-left: 12px; padding-left: 12px; }
+  .gt-kids > .gt-item::before { left: -12px; width: 9px; }
+  .gt-pace { display: none; }
+  .gl-bar { width: 56px; }
+}
+/* sky looks: solid glass, as for the other big panels */
+:root[data-sky] :is(.goals-grid .goal-card, .goals-map) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background-color: rgba(22, 24, 44, 0.86) !important; }
+:root[data-lunar] :is(.goals-grid .goal-card, .goals-map) { background-color: rgba(14, 14, 20, 0.9) !important; }
+.goal-prog-seg { display: flex; width: 100%; }
+.goal-prog-seg .seg-btn { flex: 1; }
+
+/* Schedule colours: Each / Priority / Project */
+.sched-sh { display: flex !important; align-items: center; gap: 10px; }
+.sched-color { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.sched-color button { display: inline-flex; align-items: center; gap: 5px; font-size: 0.7rem !important; padding: 3px 8px !important; }
+.sc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.sc-dot.each { background: conic-gradient(#7C83FF 0 33%, #FF9F43 0 66%, #2EC4B6 0); }
+.sc-dot.priority { background: linear-gradient(90deg, var(--accent) 0 50%, var(--amber) 0); }
+.sc-dot.project { background: var(--ok); }
+.sched-blk { background: color-mix(in srgb, var(--c) 26%, transparent); }

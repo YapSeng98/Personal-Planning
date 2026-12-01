@@ -15,7 +15,7 @@ export const SYNC_FIELDS: Record<SyncTable, string[]> = {
     'reminderDaysBefore', 'recurrence', 'seriesId', 'checklist', 'focusLog', 'deleted'],
   habit: ['name', 'emoji', 'frequency', 'targetPerDay', 'active', 'deleted'],
   habit_log: ['habitId', 'date', 'count', 'deleted'],
-  goal: ['title', 'type', 'parentId', 'lifeArea', 'whyItMatters', 'progress', 'status', 'targetDate', 'deleted'],
+  goal: ['title', 'type', 'parentId', 'lifeArea', 'whyItMatters', 'progress', 'progressManual', 'status', 'targetDate', 'deleted'],
   review: ['type', 'periodStart', 'periodEnd', 'wins', 'failures', 'lesson', 'mood', 'energy', 'nextPriorities', 'attachments', 'deleted'],
   project: ['title', 'color', 'archived', 'deleted'],
   drawing: ['title', 'kind', 'dataUrl', 'text', 'format', 'attachments', 'folderId', 'pinned', 'deleted'],
@@ -32,6 +32,7 @@ export const SYNC_FIELDS: Record<SyncTable, string[]> = {
 export const LATER_FIELDS: Partial<Record<SyncTable, string[]>> = {
   drawing: ['pinned'],
   task: ['checklist', 'focusLog'],
+  goal: ['progressManual'],
 }
 
 // Lists that merge item by item, on the server (merge_items in schema.sql)
