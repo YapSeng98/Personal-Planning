@@ -8,6 +8,16 @@ those.
 
 ## 2026-12-01
 
+- **Fixes from a full system test.** On a laptop, a quick app's pop-up
+  window no longer covers the top bar, so Search and New task stay usable
+  while an app is open. On a phone, you can now scroll the page with your
+  finger over Today's year goals (the list used to catch the scroll), and
+  all your year goals show in full. A new goal no longer waits to sync
+  until the database update. Easier-to-read text in a few places: the
+  schedule's "now" time, the phone tab bar over a note, the chosen option
+  in Settings, and dimmed days in the Reviews calendar.
+  [`4135c49`](https://github.com/YapSeng98/Personal-Planning/commit/4135c49)
+
 - **A new Goals page.** Four numbers on top: overall progress, active goals
   (and how many need a next step), how many are on pace, and how many are
   done. Your visions are big cards with a ring and the goals under them.
