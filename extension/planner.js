@@ -23,6 +23,11 @@
     } catch { /* extension reloaded — page keeps the last value */ }
   }
 
+  // drop tabs that aren't YouTube any more (background.js); a change comes
+  // back through storage.onChanged
+  const sweep = () => { try { chrome.runtime.sendMessage({ type: 'np-sweep' }) } catch { /* extension reloaded */ } }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sweep() })
+
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.tabs) send()
   })
@@ -39,4 +44,5 @@
   // The page may not be listening yet (React still loading); it also sends
   // a request on mount, so either order works.
   send()
+  sweep()
 })()

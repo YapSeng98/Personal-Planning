@@ -316,12 +316,19 @@ function TabNowPlaying({ np, onFocus }: { np: NowPlaying; onFocus: () => void })
     return () => clearInterval(id)
   }, [np.playing])
 
+  // The mirror plays only what the tab plays: until this video has been seen
+  // playing, a paused tab shows its still cover. (The embed starts by itself,
+  // so a paused tab's video ran on Today for a moment — 2026-12-03.)
+  const [seenPlaying, setSeenPlaying] = useState(np.playing ? np.videoId : '')
+  useEffect(() => { if (np.playing) setSeenPlaying(np.videoId) }, [np.playing, np.videoId])
+  const mirror = seenPlaying === np.videoId
+
   // New video → fresh embed, starting where the tab is now.
   const src = useMemo(() => {
     const start = Math.floor(livePosition(np, Date.now()))
     return `https://www.youtube.com/embed/${np.videoId}?autoplay=1&mute=1&controls=0&disablekb=1&playsinline=1&rel=0&iv_load_policy=3&cc_load_policy=0&start=${start}&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [np.videoId])
+  }, [np.videoId, mirror])
   useEffect(() => { setFailed(false); readyRef.current = false; embedTimeRef.current = null }, [np.videoId])
 
   // Bring the embed in line with the tab: play/pause, and seek only when it
@@ -372,7 +379,7 @@ function TabNowPlaying({ np, onFocus }: { np: NowPlaying; onFocus: () => void })
       {np.artwork && <img src={np.artwork} alt="" />}
       {/* the muted mirror needs the video's id (a player without one — some
           mini players — shows the cover only) */}
-      {!failed && np.videoId && (
+      {!failed && mirror && np.videoId && (
         <iframe
           key={np.videoId}
           ref={iframeRef}

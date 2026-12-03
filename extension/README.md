@@ -12,10 +12,11 @@ A web page can't see other tabs; this extension is the bridge:
 
 - `youtube.js` — runs in youtube.com / music.youtube.com tabs; reads the
   Media Session metadata (title/artist/cover) + `<video>` play state and
-  reports changes.
+  reports changes. YouTube's muted hover previews don't count, and leaving
+  YouTube in the tab clears it (1.4).
 - `background.js` — keeps one entry per YouTube tab in `storage.local`
   (with when it started playing and when you last switched to it), drops it
-  when the tab closes; handles "switch to that tab".
+  when the tab closes or isn't YouTube any more; handles "switch to that tab".
 - `planner.js` — runs on the Planner site; picks the tab to show and
   forwards it (plus the extension version) to the page via
   `window.postMessage` (read by `frontend/src/lib/nowPlaying.ts`).
