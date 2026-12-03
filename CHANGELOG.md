@@ -6,6 +6,17 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-12-03
+
+- **YouTube on Today shows only videos you opened.** Resting the mouse on a
+  thumbnail makes YouTube play a silent preview, and Today showed that as
+  your video, then left it there as "Paused" at a few seconds. Previews are
+  now ignored. Going from YouTube to another site in the same tab clears the
+  card (before, only closing the tab did). A paused video shows its still
+  picture and no longer starts by itself on Today. Needs the extension
+  updated to 1.4.0: Settings → YouTube tabs on Today → Download extension.
+  [`c441385`](https://github.com/YapSeng98/Personal-Planning/commit/c441385)
+
 ## 2026-12-01
 
 - **Fixes from a full system test.** On a laptop, a quick app's pop-up
