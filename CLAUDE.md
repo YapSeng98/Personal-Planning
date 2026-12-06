@@ -363,6 +363,7 @@ subagent. The shared task list is `.claude/team/board.md`.
 
 | Tab | Brief | Does |
 |---|---|---|
+| Planner Main | — | The owner's main chat (the original "Planner" tab): anything the owner asks directly, setting up and fixing the team, a look over the board. Work that goes through the team is handed to PM |
 | Planner PM | `pm.md` | Talks with the owner; turns each ask into a board item with acceptance checks; picks the roles; reports in plain words |
 | Planner UI Design | `ui-design.md` | Looks and wording; real-screenshot previews before building; look-only CSS changes |
 | Planner System Design | `system-design.md` | Design notes for sync / schema / push / extension / performance; schema.sql + `test:sql`; SQL handed to the owner |
@@ -370,8 +371,8 @@ subagent. The shared task list is `.claude/team/board.md`.
 | Planner Code Checker | `code-checker.md` | Read-only review of the diff before commit: bugs, these rules, sync safety, secrets |
 | Planner QA | `qa.md` | Verify kit on laptop / iPad / iPhone / Android, proves fixes, checks the live site after deploy |
 
-**Flow:** PM → UI Design or System Design (when needed) → Dev → Code
-Checker → QA → Dev ships → PM reports.
+**Flow:** the owner (or Main) → PM → UI Design or System Design (when
+needed) → Dev → Code Checker → QA → Dev ships → PM reports.
 
 - A small, obvious fix skips the design step, but never review or QA.
 - Hand-overs go through the board: update the item, then send the next tab
