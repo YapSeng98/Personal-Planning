@@ -12,7 +12,7 @@ export type SyncTable = 'task' | 'habit' | 'habit_log' | 'goal' | 'review' | 'pr
 export const SYNC_FIELDS: Record<SyncTable, string[]> = {
   task: ['title', 'notes', 'state', 'priority', 'due', 'timeBlockStart', 'timeBlockEnd',
     'estimatedHours', 'actualHours', 'goalId', 'projectId', 'isMit', 'sortOrder',
-    'reminderDaysBefore', 'recurrence', 'seriesId', 'checklist', 'focusLog', 'deleted'],
+    'reminderDaysBefore', 'recurrence', 'seriesId', 'checklist', 'focusLog', 'source', 'sourceRef', 'deleted'],
   habit: ['name', 'emoji', 'frequency', 'targetPerDay', 'active', 'deleted'],
   habit_log: ['habitId', 'date', 'count', 'deleted'],
   goal: ['title', 'type', 'parentId', 'lifeArea', 'whyItMatters', 'progress', 'progressManual', 'status', 'targetDate', 'deleted'],
@@ -31,9 +31,17 @@ export const SYNC_FIELDS: Record<SyncTable, string[]> = {
 // field goes in SYNC_FIELDS *and* here (and in gen_sync_push.py's LATER).
 export const LATER_FIELDS: Partial<Record<SyncTable, string[]>> = {
   drawing: ['pinned'],
-  task: ['checklist', 'focusLog'],
+  task: ['checklist', 'focusLog', 'source', 'sourceRef'],
   goal: ['progressManual'],
 }
+
+// The database version this app's features rely on: planner_schema_version()
+// in supabase/schema.sql, which sync_pull reports as `schema` (absent = 0).
+// When the server's is lower, schema.sql hasn't been run since — Settings
+// says "Database update waiting", and features that need it stay off
+// (1: AI memory / account settings via save_profile). Bump it together with
+// planner_schema_version(); `npm run test:sql` checks the two match.
+export const SCHEMA_VERSION = 1
 
 // Lists that merge item by item, on the server (merge_items in schema.sql)
 // and here (lib/items.ts): a task's checklist and its focus sessions.

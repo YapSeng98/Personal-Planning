@@ -76,6 +76,11 @@ left open. The rule that keeps one device from undoing another's changes:
 - Adding a synced field: `SYNC_FIELDS` + `LATER_FIELDS` in src/sync/fields.ts,
   `TABLES` + `LATER` in supabase/gen_sync_push.py, and its column in
   schema.sql (`add column if not exists`) → `apply` → `npm run test:sql`.
+- A server change the app starts relying on (a function, a rule, a column):
+  bump `planner_schema_version()` in schema.sql AND `SCHEMA_VERSION` in
+  fields.ts together (`test:sql` checks they match). The pull reports the
+  server's (`schema`); a lower one means the owner hasn't run the latest
+  schema.sql, and features that need it stay off.
 - The browser's sign-in is shared with the Daily Brief app (same site, same
   Supabase storage key): signing in or out there does the same here. A
   device's data belongs to `planner_data_owner`; when the session is a

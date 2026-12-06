@@ -387,6 +387,97 @@ check('a device the push service reports gone is forgotten', (await db.query(`se
 await as(U1)
 }
 
+// ---- 2026-12 bundle: database version (S5), task source (D2), AI memory (A7)
+{
+console.log('\n— database version, task source, AI memory')
+const F = await import(new URL('../src/sync/fields.ts', import.meta.url).href)
+await as(U1)
+let p = await pullRaw('1970-01-01')
+check(`the pull reports the database version, and it matches the app's SCHEMA_VERSION (${F.SCHEMA_VERSION})`, p.schema === F.SCHEMA_VERSION, `db ${p.schema}`)
+const same = Object.keys(F.SYNC_FIELDS).every((t) => JSON.stringify(p.fields[t]) === JSON.stringify(F.SYNC_FIELDS[t]))
+check('the pull\'s field list matches the app\'s SYNC_FIELDS for every table', same && Object.keys(p.fields).length === Object.keys(F.SYNC_FIELDS).length, JSON.stringify(p.fields.task))
+check('every LATER field is one the server now lists', Object.entries(F.LATER_FIELDS).every(([t, fs]) => fs.every((f) => p.fields[t].includes(f))))
+
+// D2: a task made by another app carries its source; the Planner's own tasks don't
+const sid = uuid(), own = uuid()
+const allTask = [...TASK_ALL, 'source', 'sourceRef']
+await push([{ table: 'task', client_uuid: sid, payload: taskP({ goalId: '', title: 'From the brief', source: 'daily-brief', sourceRef: 'item-42' }), edited_at: 1000, base_rev: null, fields: allTask, field_times: {}, att_up: [], att_rm: [] }])
+await push([{ table: 'task', client_uuid: own, payload: taskP({ goalId: '', title: 'Mine' }), edited_at: 1000, base_rev: null, fields: TASK_ALL, field_times: {}, att_up: [], att_rm: [] }])
+let recs = (await pullRaw('1970-01-01')).records
+const rs = recs.find((x) => x.client_uuid === sid)?.data, ro = recs.find((x) => x.client_uuid === own)?.data
+check('source and sourceRef are stored and come back in the pull', rs?.source === 'daily-brief' && rs?.sourceRef === 'item-42' && ro && ro.source === null && ro.sourceRef === null, JSON.stringify({ s: rs?.source, r: rs?.sourceRef, own: ro?.source }))
+// an edit elsewhere (title) leaves the source alone; an app version that doesn't know the field can't clear it
+await push([{ table: 'task', client_uuid: sid, payload: taskP({ goalId: '', title: 'Renamed in the Planner' }), edited_at: 2000, base_rev: 1, fields: ['title'], field_times: { title: 2000 }, att_up: [], att_rm: [] }])
+let t = await row('tasks', sid)
+check('renaming the task in the Planner keeps its source', t.title === 'Renamed in the Planner' && t.source === 'daily-brief' && t.source_ref === 'item-42')
+await push([{ table: 'task', client_uuid: sid, payload: taskP({ goalId: '', title: 'Old app whole save' }), edited_at: 3000, base_rev: 2, att_up: [], att_rm: [] }])
+t = await row('tasks', sid)
+check('…and an old app version\'s whole-record save (no source in it) doesn\'t clear it', t.title === 'Old app whole save' && t.source === 'daily-brief', JSON.stringify({ title: t.title, source: t.source }))
+
+// backfill: Daily Brief's older tasks, known only by their notes' footer, get tagged when the file runs
+const old1 = uuid(), old2 = uuid(), plain = uuid(), mid = uuid()
+const mk = (id, notes) => push([{ table: 'task', client_uuid: id, payload: taskP({ goalId: '', notes }), edited_at: 1000, base_rev: null, fields: TASK_ALL, field_times: {}, att_up: [], att_rm: [] }])
+await mk(old1, 'Reply to Ali\nNext: send the quote\n— Daily Brief · Do · Daily Work Brief 5 Dec')
+await mk(old2, '— from Daily Brief')
+await mk(plain, 'mentions Daily Brief in passing — not a footer')
+await mk(mid, 'my own task')
+// (an old date, written past the trigger that would stamp it now)
+const backdate = (ids) => db.exec(`alter table public.tasks disable trigger set_updated_at; update public.tasks set updated_at = '2026-11-01T10:00:00Z' where id in (${ids.map((i) => `'${i}'`).join(',')}); alter table public.tasks enable trigger set_updated_at;`)
+await backdate([old1, old2])
+const revBefore = (await row('tasks', old1)).rev
+const cur = (await pullRaw('1970-01-01')).cursor
+await runSchema()
+check('re-running the file tags Daily Brief\'s older tasks by their footer (both footer spellings)', (await row('tasks', old1)).source === 'daily-brief' && (await row('tasks', old2)).source === 'daily-brief')
+check('…and only those', (await row('tasks', plain)).source === null && (await row('tasks', mid)).source === null)
+check('…keeping updated_at (Daily Brief shows it as the day a task was closed)', new Date((await row('tasks', old1)).updated_at).toISOString() === '2026-11-01T10:00:00.000Z', String((await row('tasks', old1)).updated_at))
+const tid2 = uuid()
+await mk(tid2, 'later')
+await backdate([tid2])
+await push([{ table: 'task', client_uuid: tid2, payload: taskP({ goalId: '', title: 'edited' }), edited_at: 9000, base_rev: Number((await row('tasks', tid2)).rev), fields: ['title'], field_times: { title: 9000 }, att_up: [], att_rm: [] }])
+check('…and the updated_at trigger is back on afterwards', new Date((await row('tasks', tid2)).updated_at) > new Date('2026-12-01'))
+const changed = (await pull(cur)).map((x) => x.client_uuid)
+check('…as a new revision, so devices pull the tag', Number((await row('tasks', old1)).rev) === Number(revBefore) + 1 && changed.includes(old1) && changed.includes(old2) && !changed.includes(plain))
+const revTagged = (await row('tasks', old1)).rev
+await runSchema()
+check('…once: running the file again changes nothing', Number((await row('tasks', old1)).rev) === Number(revTagged))
+
+// A7: AI memory merges item by item; account settings merge by key
+const save = async (m, pp) => (await db.query(`select public.save_profile($1::jsonb, $2::jsonb) as r`, [m == null ? null : JSON.stringify(m), pp == null ? null : JSON.stringify(pp)])).rows[0].r
+p = await pullRaw('1970-01-01')
+check('a new account\'s pull carries an empty profile', Array.isArray(p.profile?.aiMemory) && p.profile.aiMemory.length === 0 && JSON.stringify(p.profile.prefs) === '{}', JSON.stringify(p.profile))
+await save([{ id: 'm1', text: 'Work 9–6', t: 1000 }], null)          // laptop
+let pr = await save([{ id: 'm2', text: 'Gym Tue/Thu', t: 1100 }], null) // phone, at the same time
+check('two devices adding a fact each: both kept', pr.aiMemory.map((x) => x.id).join(',') === 'm1,m2', JSON.stringify(pr.aiMemory))
+await save([{ id: 'm1', del: 1, t: 2000 }], null)
+pr = await save([{ id: 'm1', text: 'Work 9–5 (older edit)', t: 1500 }], null)
+check('a removal beats an older edit of the same fact', pr.aiMemory.find((x) => x.id === 'm1')?.del === 1, JSON.stringify(pr.aiMemory))
+pr = await save(null, { briefProjectId: 'p-work' })
+pr = await save(null, { other: 1 })
+check('settings merge by key', pr.prefs.briefProjectId === 'p-work' && pr.prefs.other === 1 && pr.aiMemory.length === 2)
+pr = await save(null, { briefProjectId: null })
+check('…and a null removes a key', !('briefProjectId' in pr.prefs) && pr.prefs.other === 1, JSON.stringify(pr.prefs))
+const pp = (await pullRaw('1970-01-01')).profile
+check('the pull carries the saved profile', JSON.stringify(pp.aiMemory) === JSON.stringify(pr.aiMemory) && JSON.stringify(pp.prefs) === JSON.stringify(pr.prefs))
+let tooBig = false
+try { await save([{ id: 'big', text: 'x'.repeat(40000), t: 3000 }], null) } catch (e) { tooBig = /too large/.test(e.message) }
+check('over 32 KB is refused, and nothing is saved', tooBig && !(await pullRaw('1970-01-01')).profile.aiMemory.some((x) => x.id === 'big'))
+let badShape = false
+try { await save({ id: 'x' }, null) } catch (e) { badShape = /must be a list/.test(e.message) }
+check('memory that isn\'t a list is refused', badShape)
+await as(U2)
+const p2 = (await pullRaw('1970-01-01')).profile
+await save([{ id: 'u2', text: 'second account', t: 1 }], null)
+await as(U1)
+check('another account sees and changes only its own profile', JSON.stringify(p2.aiMemory) === '[]' && !(await pullRaw('1970-01-01')).profile.aiMemory.some((x) => x.id === 'u2'))
+await as('')
+check('no account: save_profile is refused', await refused(() => save([{ id: 'z', text: 'z', t: 1 }], null)))
+await db.exec('set role anon')
+const anonNo = await refused(() => db.query(`select public.save_profile('[]'::jsonb, null)`))
+await db.exec('reset role')
+await as(U1)
+check('…and anonymous can\'t call it at all', anonNo)
+}
+
 // ---- repeat_next / repeat_on agree with the app's lib/repeat.ts
 {
 console.log('\n— custom repeats: database = app')

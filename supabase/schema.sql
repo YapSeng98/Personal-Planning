@@ -39,6 +39,13 @@ drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles for select using (user_id = auth.uid());
 drop policy if exists "update own profile" on public.profiles;
 create policy "update own profile" on public.profiles for update using (user_id = auth.uid());
+-- 2026-12 (A7): what the AI should remember about the owner — a list that
+-- merges item by item like a task's steps ([{id, text, t}], removed items
+-- stay as {id, del: 1, t}) — and account-wide settings (prefs: a flat
+-- object, e.g. the project Daily Brief's tasks go to). Changed only
+-- through save_profile (end of this file); every pull carries both.
+alter table public.profiles add column if not exists ai_memory jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists prefs jsonb not null default '{}'::jsonb;
 
 create or replace function public.handle_new_user()
 returns trigger
@@ -170,6 +177,14 @@ create table if not exists public.tasks (
 -- other.
 alter table public.tasks add column if not exists checklist jsonb;
 alter table public.tasks add column if not exists focus_log jsonb;
+-- 2026-12 (D2): which app made the task — 'daily-brief', 'kb', 'biztrack';
+-- unset = made in the Planner — and that app's own id for it (Daily Brief:
+-- the brief item's key). Set when the task is made, synced like any field.
+-- Before this, Daily Brief's tasks were known only by their notes' last line
+-- ("— Daily Brief · …"); the backfill at the end of this file tags those.
+alter table public.tasks add column if not exists source text;
+alter table public.tasks add column if not exists source_ref text;
+create index if not exists tasks_user_source_idx on public.tasks (user_id, source) where source is not null;
 alter table public.tasks enable row level security;
 drop policy if exists "own rows" on public.tasks;
 create policy "own rows" on public.tasks for all
@@ -633,7 +648,7 @@ begin
         -- new record: insert every column, but stamp edit times only on the
         -- fields this device actually filled — an empty field it never wrote
         -- must not outrank another device's earlier edit of that field
-        insert into public.tasks (id, user_id, edited_at, field_times, title, notes, state, priority, due, time_block_start, time_block_end, estimated_hours, actual_hours, goal_id, project_id, is_mit, sort_order, reminder_days_before, recurrence, series_id, checklist, focus_log, deleted)
+        insert into public.tasks (id, user_id, edited_at, field_times, title, notes, state, priority, due, time_block_start, time_block_end, estimated_hours, actual_hours, goal_id, project_id, is_mit, sort_order, reminder_days_before, recurrence, series_id, checklist, focus_log, source, source_ref, deleted)
         values (rid, auth.uid(), edited_ts,
             coalesce((select jsonb_object_agg(f, coalesce((fts->>f)::bigint, edited_ms)) from unnest(flds) f), '{}'::jsonb),
             coalesce(nullif(p->>'title', ''), ''),
@@ -654,6 +669,8 @@ begin
             nullif(p->>'seriesId', '')::uuid,
             case when jsonb_typeof(p->'checklist') = 'array' then p->'checklist' else null end,
             case when jsonb_typeof(p->'focusLog') = 'array' then p->'focusLog' else null end,
+            nullif(p->>'source', ''),
+            nullif(p->>'sourceRef', ''),
             coalesce(nullif(p->>'deleted', '')::boolean, false))
         on conflict (id) do nothing
         returning rev, goal_id into new_rev, new_goal;
@@ -698,6 +715,8 @@ begin
             series_id = case when 'seriesId' = any(win) then nullif(p->>'seriesId', '')::uuid else series_id end,
             checklist = case when 'checklist' = any(flds) then public.merge_items(checklist, case when jsonb_typeof(p->'checklist') = 'array' then p->'checklist' else null end) else checklist end,
             focus_log = case when 'focusLog' = any(flds) then public.merge_items(focus_log, case when jsonb_typeof(p->'focusLog') = 'array' then p->'focusLog' else null end) else focus_log end,
+            source = case when 'source' = any(win) then nullif(p->>'source', '') else source end,
+            source_ref = case when 'sourceRef' = any(win) then nullif(p->>'sourceRef', '') else source_ref end,
             deleted = case when 'deleted' = any(win) then coalesce(nullif(p->>'deleted', '')::boolean, false) else deleted end,
             field_times = ex_ft || coalesce((select jsonb_object_agg(f, coalesce((fts->>f)::bigint, edited_ms)) from unnest(win) f), '{}'::jsonb),
             edited_at = greatest(existing_updated, edited_ts)
@@ -1161,6 +1180,13 @@ $$;
 -- app deploys by itself but this file is run by hand, so the app can be
 -- ahead: it holds back changes to a field that isn't listed here yet (kept
 -- on the device) and sends them once it is.
+-- `schema` is planner_schema_version(): the app compares it with the
+-- version its features need (SCHEMA_VERSION in src/sync/fields.ts) and says
+-- "Database update waiting" when this file hasn't been run since. A server
+-- without it sends no `schema` (= 0).
+-- `profile` is the account's AI memory and account-wide settings
+-- (profiles.ai_memory / prefs, saved through save_profile), small enough to
+-- come with every pull.
 --
 -- The cursor is the database snapshot this pull read from ("xmin:xmax:
 -- xip,…"). Next time, rows written by any transaction that snapshot could
@@ -1212,7 +1238,10 @@ begin
   end;
   select jsonb_build_object(
       'cursor', pg_current_snapshot()::text,
-      'fields', '{"task": ["title", "notes", "state", "priority", "due", "timeBlockStart", "timeBlockEnd", "estimatedHours", "actualHours", "goalId", "projectId", "isMit", "sortOrder", "reminderDaysBefore", "recurrence", "seriesId", "checklist", "focusLog", "deleted"], "habit": ["name", "emoji", "frequency", "targetPerDay", "active", "deleted"], "habit_log": ["habitId", "date", "count", "deleted"], "goal": ["title", "type", "parentId", "lifeArea", "whyItMatters", "progress", "progressManual", "status", "targetDate", "deleted"], "review": ["type", "periodStart", "periodEnd", "wins", "failures", "lesson", "mood", "energy", "nextPriorities", "attachments", "deleted"], "project": ["title", "color", "archived", "deleted"], "drawing": ["title", "kind", "dataUrl", "text", "format", "attachments", "folderId", "pinned", "deleted"], "folder": ["name", "parentId", "cover", "coverY", "coverH", "deleted"]}'::jsonb,
+      'fields', '{"task": ["title", "notes", "state", "priority", "due", "timeBlockStart", "timeBlockEnd", "estimatedHours", "actualHours", "goalId", "projectId", "isMit", "sortOrder", "reminderDaysBefore", "recurrence", "seriesId", "checklist", "focusLog", "source", "sourceRef", "deleted"], "habit": ["name", "emoji", "frequency", "targetPerDay", "active", "deleted"], "habit_log": ["habitId", "date", "count", "deleted"], "goal": ["title", "type", "parentId", "lifeArea", "whyItMatters", "progress", "progressManual", "status", "targetDate", "deleted"], "review": ["type", "periodStart", "periodEnd", "wins", "failures", "lesson", "mood", "energy", "nextPriorities", "attachments", "deleted"], "project": ["title", "color", "archived", "deleted"], "drawing": ["title", "kind", "dataUrl", "text", "format", "attachments", "folderId", "pinned", "deleted"], "folder": ["name", "parentId", "cover", "coverY", "coverH", "deleted"]}'::jsonb,
+      'schema', public.planner_schema_version(),
+      'profile', (select jsonb_build_object('aiMemory', pr.ai_memory, 'prefs', pr.prefs)
+                    from public.profiles pr where pr.user_id = auth.uid()),
       'records', coalesce(jsonb_agg(rec), '[]'::jsonb))
     into res
     from (
@@ -1225,6 +1254,7 @@ begin
           'goalId', goal_id, 'projectId', project_id, 'isMit', is_mit,
           'sortOrder', sort_order, 'reminderDaysBefore', reminder_days_before, 'recurrence', recurrence,
           'seriesId', series_id, 'checklist', checklist, 'focusLog', focus_log,
+          'source', source, 'sourceRef', source_ref,
           'rev', rev, 'updatedAt', (extract(epoch from coalesce(edited_at, updated_at)) * 1000)::bigint)) as rec
         from public.tasks
        where user_id = auth.uid()
@@ -1850,5 +1880,84 @@ revoke execute on function public.send_due_reminders() from public, anon, authen
 -- records (the app allows up to 8 MB, see MAX_RECORD_BYTES in
 -- frontend/src/sync/engine.ts) and a new device's first full pull room.
 -- ------------------------------------------------------------
+-- ------------------------------------------------------------
+-- 2026-12 bundle: database version (S5), task source (D2), AI memory (A7)
+-- ------------------------------------------------------------
+
+-- The version of this file's server side that the app's features rely on.
+-- sync_pull reports it; the app compares it with SCHEMA_VERSION in
+-- frontend/src/sync/fields.ts and says "Database update waiting" when it's
+-- lower. Bump it (here AND there, same commit) whenever the app starts
+-- relying on something new in this file: a function, a rule, a column.
+-- (New synced fields are also held back field by field — LATER_FIELDS.)
+--   1 = 2026-12: tasks.source / source_ref, profiles.ai_memory / prefs,
+--       save_profile, this function
+create or replace function public.planner_schema_version()
+returns int
+language sql
+immutable
+as $$ select 1 $$;
+revoke execute on function public.planner_schema_version() from public, anon;
+grant execute on function public.planner_schema_version() to authenticated;
+
+-- Save the AI memory and/or account settings. `memory_items`: only the
+-- items that changed ({id, text, t} or {id, del: 1, t}); they merge into the
+-- stored list by each item's edit time (merge_items), so two devices adding
+-- facts at once both keep theirs. `prefs_patch`: keys to set; a null value
+-- removes the key. Returns the saved profile ({aiMemory, prefs}).
+create or replace function public.save_profile(memory_items jsonb default null, prefs_patch jsonb default null)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  res jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in' using errcode = '42501';
+  end if;
+  if memory_items is not null and jsonb_typeof(memory_items) <> 'array' then
+    raise exception 'memory_items must be a list' using errcode = '22023';
+  end if;
+  if prefs_patch is not null and jsonb_typeof(prefs_patch) <> 'object' then
+    raise exception 'prefs_patch must be an object' using errcode = '22023';
+  end if;
+  update public.profiles pr
+     set ai_memory = case when memory_items is null then pr.ai_memory
+                          else coalesce(public.merge_items(pr.ai_memory, memory_items), '[]'::jsonb) end,
+         prefs = case when prefs_patch is null then pr.prefs
+                      else jsonb_strip_nulls(pr.prefs || prefs_patch) end
+   where pr.user_id = auth.uid()
+  returning jsonb_build_object('aiMemory', pr.ai_memory, 'prefs', pr.prefs) into res;
+  if res is null then
+    raise exception 'no profile for this account' using errcode = 'P0002';
+  end if;
+  -- it rides along with every pull and goes into AI prompts: keep it small
+  -- (raising here undoes the update)
+  if octet_length(res::text) > 32000 then
+    raise exception 'AI memory and settings are too large (over 32 KB)' using errcode = '54000';
+  end if;
+  return res;
+end;
+$$;
+revoke execute on function public.save_profile(jsonb, jsonb) from public, anon;
+grant execute on function public.save_profile(jsonb, jsonb) to authenticated;
+
+-- Tag Daily Brief's existing tasks (made before it could set `source`) by
+-- their notes' footer, the way the app recognised them (lib/tasks.ts
+-- fromDailyBrief). Only untagged ones, so re-running this file changes
+-- nothing twice; the update bumps rev, so every device pulls the tag.
+-- updated_at is kept as it was: Daily Brief shows a done task's updated_at
+-- as the day it was closed, so touching it would list every old one as
+-- "Closed today". (The whole script runs as one transaction, so the trigger
+-- can't stay off if something fails.)
+alter table public.tasks disable trigger set_updated_at;
+update public.tasks
+   set source = 'daily-brief'
+ where source is null
+   and notes ~ '(^|\n)— (from )?Daily Brief';
+alter table public.tasks enable trigger set_updated_at;
+
 alter role authenticated set statement_timeout = '60s';
 notify pgrst, 'reload config';

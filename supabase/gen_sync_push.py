@@ -34,7 +34,7 @@ ITEM_FIELDS = {'checklist', 'focusLog'}
 # know these, so their pushes never claim them (all_fields below) — or an old
 # device saving a note would unpin it. A new field goes in TABLES *and* here
 # (and in LATER_FIELDS in frontend/src/sync/fields.ts).
-LATER = {'drawing': ['pinned'], 'task': ['checklist', 'focusLog'], 'goal': ['progressManual']}
+LATER = {'drawing': ['pinned'], 'task': ['checklist', 'focusLog', 'source', 'sourceRef'], 'goal': ['progressManual']}
 
 TABLES = [
     ('task', 'tasks', [
@@ -56,6 +56,10 @@ TABLES = [
         ('seriesId', 'series_id', "nullif(p->>'seriesId', '')::uuid"),
         ('checklist', 'checklist', items('checklist')),
         ('focusLog', 'focus_log', items('focusLog')),
+        # 2026-12 (D2): which app made the task ('daily-brief', 'kb',
+        # 'biztrack'; unset = the Planner) and that app's own id for it
+        ('source', 'source', "nullif(p->>'source', '')"),
+        ('sourceRef', 'source_ref', "nullif(p->>'sourceRef', '')"),
         ('deleted', 'deleted', "coalesce(nullif(p->>'deleted', '')::boolean, false)"),
     ]),
     ('habit', 'habits', [
@@ -439,6 +443,13 @@ def sync_pull():
 -- app deploys by itself but this file is run by hand, so the app can be
 -- ahead: it holds back changes to a field that isn't listed here yet (kept
 -- on the device) and sends them once it is.
+-- `schema` is planner_schema_version(): the app compares it with the
+-- version its features need (SCHEMA_VERSION in src/sync/fields.ts) and says
+-- "Database update waiting" when this file hasn't been run since. A server
+-- without it sends no `schema` (= 0).
+-- `profile` is the account's AI memory and account-wide settings
+-- (profiles.ai_memory / prefs, saved through save_profile), small enough to
+-- come with every pull.
 --
 -- The cursor is the database snapshot this pull read from ("xmin:xmax:
 -- xip,…"). Next time, rows written by any transaction that snapshot could
@@ -491,6 +502,9 @@ begin
   select jsonb_build_object(
       'cursor', pg_current_snapshot()::text,
       'fields', '{known}'::jsonb,
+      'schema', public.planner_schema_version(),
+      'profile', (select jsonb_build_object('aiMemory', pr.ai_memory, 'prefs', pr.prefs)
+                    from public.profiles pr where pr.user_id = auth.uid()),
       'records', coalesce(jsonb_agg(rec), '[]'::jsonb))
     into res
     from (
