@@ -386,7 +386,8 @@ needed) → Dev → Code Checker → QA → Dev ships → PM reports.
   tabs belong to other projects. A tab that's closed or renamed: ListAgents
   once, or ask Main.
 
-- **Other apps** (Daily Brief, Knowledge Base, BizTrack) are separate
+- **The Planner is the main app**; Daily Brief, Knowledge Base and BizTrack
+  are sub-apps that link into it (the owner, 2026-12-06). They are separate
   projects with their own sessions. This team never changes them, not even
   to "match" something (the owner, 2026-12-06). It may read them. On the
   Planner side, keep the links ready for the future: a clear contract
