@@ -492,6 +492,69 @@ await as(U1)
 check('…and anonymous can\'t call it at all', anonNo)
 }
 
+// ---- D1: Daily Brief's "Take" contract (docs/linking-contract.md). Daily
+// Brief (another repo) writes Planner tasks only through sync_push, in
+// exactly this shape (its lib/planner.ts taskPush), and reads them back with
+// a plain select under RLS (its lib/db.ts fetchTasks). A Planner schema
+// change that breaks either fails here.
+{
+console.log('\n— Daily Brief\'s Take contract')
+// Daily Brief's taskPush(): only the fields it sets, all stamped "now"
+const briefPush = (id, patch, baseRev, now) => {
+  const fields = Object.keys(patch)
+  return { table: 'task', client_uuid: id, payload: Object.fromEntries(fields.map((f) => [f, patch[f] ?? ''])), edited_at: now, base_rev: baseRev, fields, field_times: Object.fromEntries(fields.map((f) => [f, now])) }
+}
+const MARKER = '— Daily Brief ·'
+// what Supabase grants signed-in users on public tables (the stub has no defaults)
+await db.exec('grant select, insert, update, delete on all tables in schema public to authenticated')
+const myTasks = async (uid) => {
+  await as(uid)
+  await db.exec('set role authenticated')
+  try {
+    return (await db.query(`select id, title, notes, state, priority, due, rev, updated_at from public.tasks
+      where deleted = false and notes ilike $1 order by updated_at desc limit 500`, ['%' + MARKER + '%'])).rows
+  } finally { await db.exec('reset role') }
+}
+await as(U1)
+const bid = uuid(), notes = `Next: send Ali the quote\n${MARKER} Do · Daily Work Brief 6 Dec`
+let r = await push([briefPush(bid, { title: 'Quote for Ali', notes, state: 'open', priority: 2, due: '2026-12-08', deleted: false }, null, 10_000)])
+check('Take: Daily Brief\'s push makes the task (rev 1)', r[0].outcome === 'applied' && Number(r[0].rev) === 1)
+let mine = await myTasks(U1)
+let it = mine.find((x) => x.id === bid)
+check('My Tasks: its select under RLS finds it, with what it sent', it && it.title === 'Quote for Ali' && it.state === 'open' && it.priority === 2 && it.notes === notes && Number(it.rev) === 1)
+check('…and another account\'s My Tasks doesn\'t', !(await myTasks(U2)).some((x) => x.id === bid))
+await as(U1)
+// the Planner renames it and gives it a time (field pushes, as the app does)
+await push([{ table: 'task', client_uuid: bid, payload: taskP({ goalId: '', title: 'Quote for Ali (final)', timeBlockStart: '2026-12-08T09:00:00Z' }), edited_at: 11_000, base_rev: 1, fields: ['title', 'timeBlockStart'], field_times: { title: 11_000, timeBlockStart: 11_000 }, att_up: [], att_rm: [] }])
+// Daily Brief, still on rev 1, moves the due date
+r = await push([briefPush(bid, { due: '2026-12-09' }, 1, 12_000)])
+let t = await row('tasks', bid)
+const dueNow = (await db.query(`select due::text as d from public.tasks where id = $1`, [bid])).rows[0].d
+check('an edit from Daily Brief\'s stale copy applies, flagged foreign, and keeps the Planner\'s rename and time', r[0].outcome === 'applied' && r[0].foreign === true && t.title === 'Quote for Ali (final)' && t.time_block_start !== null && dueNow === '2026-12-09', JSON.stringify({ o: r[0].outcome, f: r[0].foreign, title: t.title, due: dueNow }))
+it = (await myTasks(U1)).find((x) => x.id === bid)
+check('My Tasks shows the Planner\'s title (its read is the source of truth)', it.title === 'Quote for Ali (final)')
+await as(U1)
+r = await push([briefPush(bid, { state: 'done' }, Number(it.rev), 13_000)])
+check('ticking done from Daily Brief', r[0].outcome === 'applied' && (await row('tasks', bid)).state === 'done')
+const p1 = (await pullRaw('1970-01-01')).records.find((x) => x.client_uuid === bid)
+check('…and the Planner pulls it done', p1?.data.state === 'done')
+r = await push([briefPush(bid, { deleted: true }, Number((await row('tasks', bid)).rev), 14_000)])
+check('Daily Brief\'s delete is the Planner\'s soft delete (kept for Recently deleted)', r[0].outcome === 'applied' && (await row('tasks', bid)).deleted === true && !(await myTasks(U1)).some((x) => x.id === bid))
+await as(U1)
+r = await push([briefPush(bid, { title: 'Quote for Ali', notes, state: 'open', priority: 2, due: '2026-12-10', deleted: false }, null, 15_000)])
+t = await row('tasks', bid)
+check('taking the same item again brings the task back (same id, base_rev null)', r[0].outcome === 'applied' && t.deleted === false && t.state === 'open' && t.title === 'Quote for Ali')
+// once Daily Brief switches to the source field (D2), the same push carries it
+r = await push([briefPush(uuid(), { title: 'With source', notes, state: 'open', priority: 3, deleted: false, source: 'daily-brief', sourceRef: 'item-7' }, null, 16_000)])
+const withSrc = (await db.query(`select source, source_ref from public.tasks where title = 'With source'`)).rows[0]
+check('…and a Take that sets source / sourceRef stores them', r[0].outcome === 'applied' && withSrc.source === 'daily-brief' && withSrc.source_ref === 'item-7')
+// a task id that belongs to another account is refused, not taken over
+await as(U2)
+r = await push([briefPush(bid, { title: 'hijack' }, null, 17_000)])
+await as(U1)
+check('a push for another account\'s task id is rejected', r[0].outcome === 'rejected' && (await row('tasks', bid)).title === 'Quote for Ali')
+}
+
 // ---- repeat_next / repeat_on agree with the app's lib/repeat.ts
 {
 console.log('\n— custom repeats: database = app')
