@@ -445,11 +445,12 @@ check('…once: running the file again changes nothing', Number((await row('task
 const save = async (m, pp) => (await db.query(`select public.save_profile($1::jsonb, $2::jsonb) as r`, [m == null ? null : JSON.stringify(m), pp == null ? null : JSON.stringify(pp)])).rows[0].r
 p = await pullRaw('1970-01-01')
 check('a new account\'s pull carries an empty profile', Array.isArray(p.profile?.aiMemory) && p.profile.aiMemory.length === 0 && JSON.stringify(p.profile.prefs) === '{}', JSON.stringify(p.profile))
-await save([{ id: 'm1', text: 'Work 9–6', t: 1000 }], null)          // laptop
-let pr = await save([{ id: 'm2', text: 'Gym Tue/Thu', t: 1100 }], null) // phone, at the same time
+const DAY = 86400000, now = Date.now()
+await save([{ id: 'm1', text: 'Work 9–6', t: now - 5000 }], null)          // laptop
+let pr = await save([{ id: 'm2', text: 'Gym Tue/Thu', t: now - 4900 }], null) // phone, at the same time
 check('two devices adding a fact each: both kept', pr.aiMemory.map((x) => x.id).join(',') === 'm1,m2', JSON.stringify(pr.aiMemory))
-await save([{ id: 'm1', del: 1, t: 2000 }], null)
-pr = await save([{ id: 'm1', text: 'Work 9–5 (older edit)', t: 1500 }], null)
+await save([{ id: 'm1', del: 1, t: now - 3000 }], null)
+pr = await save([{ id: 'm1', text: 'Work 9–5 (older edit)', t: now - 3500 }], null)
 check('a removal beats an older edit of the same fact', pr.aiMemory.find((x) => x.id === 'm1')?.del === 1, JSON.stringify(pr.aiMemory))
 pr = await save(null, { briefProjectId: 'p-work' })
 pr = await save(null, { other: 1 })
@@ -459,14 +460,27 @@ check('…and a null removes a key', !('briefProjectId' in pr.prefs) && pr.prefs
 const pp = (await pullRaw('1970-01-01')).profile
 check('the pull carries the saved profile', JSON.stringify(pp.aiMemory) === JSON.stringify(pr.aiMemory) && JSON.stringify(pp.prefs) === JSON.stringify(pr.prefs))
 let tooBig = false
-try { await save([{ id: 'big', text: 'x'.repeat(40000), t: 3000 }], null) } catch (e) { tooBig = /too large/.test(e.message) }
+try { await save([{ id: 'big', text: 'x'.repeat(40000), t: now }], null) } catch (e) { tooBig = /too large/.test(e.message) }
 check('over 32 KB is refused, and nothing is saved', tooBig && !(await pullRaw('1970-01-01')).profile.aiMemory.some((x) => x.id === 'big'))
+// a removal made 31 days ago (written straight into the table, as time passing would)
+await db.exec(`update public.profiles set ai_memory = ai_memory || '[{"id":"old-rm","del":1,"t":${now - 31 * DAY}}]'::jsonb where user_id = '${U1}'`)
+await save([{ id: 'new-rm', del: 1, t: now - DAY }], null)
+pr = await save([{ id: 'm3', text: 'next fact', t: now }], null)
+check('a removal older than 30 days is dropped on the next save; a recent one stays', !pr.aiMemory.some((x) => x.id === 'old-rm') && pr.aiMemory.find((x) => x.id === 'new-rm')?.del === 1 && pr.aiMemory.some((x) => x.id === 'm3'), JSON.stringify(pr.aiMemory.map((x) => x.id)))
+check('…and the list keeps its order', pr.aiMemory.map((x) => x.id).join(',') === 'm1,m2,new-rm,m3', pr.aiMemory.map((x) => x.id).join(','))
+pr = await save([{ id: 'old-rm', text: 'an edit stamped 40 days ago', t: now - 40 * DAY }], null)
+check('a change stamped more than 30 days ago is ignored (it could undo a dropped removal)', !pr.aiMemory.some((x) => x.id === 'old-rm'))
+// many old removals no longer lock the list: 600 of them (~30 KB) and a new fact still saves
+const gone = JSON.stringify(Array.from({ length: 600 }, (_, i) => ({ id: 'gone-' + i, del: 1, t: now - 60 * DAY })))
+await db.query(`update public.profiles set ai_memory = ai_memory || $1::jsonb where user_id = $2`, [gone, U1])
+pr = await save([{ id: 'm4', text: 'after many removals', t: now }], null)
+check('600 old removals don\'t fill the 32 KB: a new fact still saves', pr.aiMemory.some((x) => x.id === 'm4') && !pr.aiMemory.some((x) => x.id.startsWith('gone-')))
 let badShape = false
 try { await save({ id: 'x' }, null) } catch (e) { badShape = /must be a list/.test(e.message) }
 check('memory that isn\'t a list is refused', badShape)
 await as(U2)
 const p2 = (await pullRaw('1970-01-01')).profile
-await save([{ id: 'u2', text: 'second account', t: 1 }], null)
+await save([{ id: 'u2', text: 'second account', t: now }], null)
 await as(U1)
 check('another account sees and changes only its own profile', JSON.stringify(p2.aiMemory) === '[]' && !(await pullRaw('1970-01-01')).profile.aiMemory.some((x) => x.id === 'u2'))
 await as('')

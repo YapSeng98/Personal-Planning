@@ -1903,7 +1903,9 @@ grant execute on function public.planner_schema_version() to authenticated;
 -- Save the AI memory and/or account settings. `memory_items`: only the
 -- items that changed ({id, text, t} or {id, del: 1, t}); they merge into the
 -- stored list by each item's edit time (merge_items), so two devices adding
--- facts at once both keep theirs. `prefs_patch`: keys to set; a null value
+-- facts at once both keep theirs. Removals older than 30 days are dropped
+-- on the next save, and changes stamped more than 30 days ago are ignored
+-- (the app saves online only, stamped now). `prefs_patch`: keys to set; a null value
 -- removes the key. Returns the saved profile ({aiMemory, prefs}).
 create or replace function public.save_profile(memory_items jsonb default null, prefs_patch jsonb default null)
 returns jsonb
@@ -1925,7 +1927,22 @@ begin
   end if;
   update public.profiles pr
      set ai_memory = case when memory_items is null then pr.ai_memory
-                          else coalesce(public.merge_items(pr.ai_memory, memory_items), '[]'::jsonb) end,
+                          else coalesce((
+                            -- removed items older than 30 days (devices' BIN_MS) are
+                            -- dropped: the removal has reached every device by then,
+                            -- and kept forever they'd fill the 32 KB below
+                            select jsonb_agg(x order by ord)
+                              from jsonb_array_elements(public.merge_items(pr.ai_memory, (
+                                     -- …and so is any change stamped before that: with
+                                     -- the removal gone, it would bring the item back
+                                     select coalesce(jsonb_agg(u), '[]'::jsonb) from jsonb_array_elements(memory_items) u
+                                      where (case when jsonb_typeof(u->'t') = 'number' then (u->>'t')::numeric else 0 end)
+                                            >= extract(epoch from now()) * 1000 - 30 * 86400000::numeric
+                                   ))) with ordinality as m(x, ord)
+                             where not (coalesce(x->>'del', '') in ('1', 'true')
+                                        and (case when jsonb_typeof(x->'t') = 'number' then (x->>'t')::numeric else 0 end)
+                                            < extract(epoch from now()) * 1000 - 30 * 86400000::numeric)
+                          ), '[]'::jsonb) end,
          prefs = case when prefs_patch is null then pr.prefs
                       else jsonb_strip_nulls(pr.prefs || prefs_patch) end
    where pr.user_id = auth.uid()
