@@ -1,8 +1,6 @@
-// Supabase client — replaces the ServiceNow REST client this file used to
-// be. Every export below keeps its EXACT original name/signature (Login.tsx,
-// Settings.tsx, Today.tsx, App.tsx, sync/engine.ts all import from here and
-// none of them changed) — only the implementation underneath points at
-// Supabase instead of the SN instance now.
+// The app's calls to Supabase: sign-in and sign-out, the session, and the
+// sync_push / sync_pull functions the sync engine uses (sync/engine.ts).
+// The client itself and the shared sign-in storage are in ./supabase.
 import { supabase, shadowEmail } from './supabase'
 
 // supabase-js persists the session under a key it derives from the project

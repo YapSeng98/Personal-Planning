@@ -70,11 +70,13 @@
 .fm-music-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-music button { flex-shrink: 0; border: 0; border-radius: 999px; padding: 0.3rem 0.7rem; font: inherit; font-size: 0.75rem; font-weight: 600; color: #EEF1FF; background: rgba(130, 150, 255, 0.18); cursor: pointer; }
 .fm-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex-shrink: 0; }
-.fm-eq i { width: 3px; height: 4px; border-radius: 1px; background: #3FD6FF; }
+/* bars grow by transform, not height: focus mode keeps moving at rest, and
+   a height animation would re-lay out the screen every frame */
+.fm-eq i { width: 3px; height: 12px; border-radius: 1px; background: #3FD6FF; transform: scaleY(0.334); transform-origin: bottom; }
 .fm-eq.on i { animation: fm-eq 1s ease-in-out infinite; }
 .fm-eq.on i:nth-child(2) { animation-delay: -0.3s; }
 .fm-eq.on i:nth-child(3) { animation-delay: -0.6s; }
-@keyframes fm-eq { 0%, 100% { height: 4px; } 50% { height: 12px; } }
+@keyframes fm-eq { 0%, 100% { transform: scaleY(0.334); } 50% { transform: scaleY(1); } }
 .focus-mode button:focus-visible { outline: 2px solid #3FD6FF; outline-offset: 3px; }
 
 /* ---- "Mission complete" ---- */

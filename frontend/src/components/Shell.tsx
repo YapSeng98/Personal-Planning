@@ -99,9 +99,6 @@ function AppBar({ sync, onSearch, onAdd }: { sync: SyncState; onSearch: () => vo
   )
 }
 
-/** Anywhere in the app can request the quick-add sheet. */
-export const openQuickAdd = () => window.dispatchEvent(new CustomEvent('planner:quickadd'))
-
 /** The task being timed — or in focus mode, its round or break — on every
     screen. Tap it to open the focus screen; Stop saves the time. */
 function TimerBar({ timer, focus }: { timer: RunningTimer | null; focus: Focus | null }) {
@@ -398,7 +395,7 @@ export default function Shell() {
       </div>
       {/* the window the app sits in on computers (vision.css): a clear pane behind .shell-main */}
       <div className="vwin" aria-hidden />
-      <nav className="nav-rail" aria-label="Main" ref={railRef}>
+      <nav className="nav-rail" aria-label={t('nav.main')} ref={railRef}>
         <span className="nav-pill" aria-hidden />
         <div className="nav-rail-top">
           <div className="brand grad-text">{t('brand')}</div>
@@ -435,7 +432,7 @@ export default function Shell() {
       <nav
         ref={barRef}
         className={`nav-bottom ${compact ? 'compact' : ''}`}
-        aria-label="Main"
+        aria-label={t('nav.main')}
         onClickCapture={(e) => { if (compact) { e.preventDefault(); e.stopPropagation(); setCompact(false) } }}
       >
         <span className="nav-pill" aria-hidden />

@@ -3,9 +3,12 @@ import { SYNC_FIELDS, diffRecord, applyAttachmentOps, filledFields, type SyncTab
 import { freshChecklist, type CheckItem, type FocusEntry } from '../lib/items'
 import { isLegacy, parseRule, nextAfter, occursOn } from '../lib/repeat'
 
-// Local mirror of the x_pps_* ServiceNow tables (design doc §04/§09).
-// `id` is the client_uuid used for idempotent sync; `sysId` arrives after
-// the record first reaches ServiceNow. `deleted` is the soft-delete tombstone.
+// The device's own copy of the planner (IndexedDB via Dexie): every screen
+// reads and writes here, and the sync engine (sync/engine.ts) pushes and
+// pulls the changes to Supabase in the background. `id` is the record's
+// uuid, the same on every device and on the server; `rev` is the server's
+// revision this copy matches; `deleted` is the tombstone (Recently deleted).
+// `sysId` is the server row's own id (sys_id), set by the first push or pull.
 
 export type TaskState = 'open' | 'in_progress' | 'done' | 'cancelled'
 
@@ -911,26 +914,33 @@ export async function rollUpGoal(goalId: string) {
   let id: string | undefined = goalId
   let depth = 0
   while (id && depth++ < 11) {
-    const g: Goal | undefined = await db.goals.get(id)
-    if (!g) break
-    // set by hand: keep the owner's number, go on to its parent
-    if (g.progressManual) { id = g.parentId; continue }
-    const children = await db.goals.where('parentId').equals(id).and((c) => !c.deleted).toArray()
-    const tasks = await db.tasks
-      .where('goalId').equals(id)
-      .and((t) => !t.deleted && t.state !== 'cancelled')
-      .toArray()
-    const parts = children.map((c) => c.progress)
-    if (tasks.length > 0) parts.push((tasks.filter((t) => t.state === 'done').length / tasks.length) * 100)
-    if (parts.length > 0) {
-      const pct = Math.round(parts.reduce((s, n) => s + n, 0) / parts.length)
-      const status: Goal['status'] = pct > 0 && g.status === 'not_started' ? 'in_progress' : g.status
+    const goal: string = id
+    // One transaction per goal, and only progress / status written: a sync
+    // saving this goal (another device's new title, status, manual number…)
+    // waits until the roll-up is done instead of being written over by the
+    // copy it read, and the goal's rev stays the stored one.
+    const g = await db.transaction('rw', db.goals, db.tasks, async () => {
+      const g: Goal | undefined = await db.goals.get(goal)
+      // set by hand: keep the owner's number, go on to its parent
+      if (!g || g.progressManual) return g
+      const children = await db.goals.where('parentId').equals(goal).and((c) => !c.deleted).toArray()
+      const tasks = await db.tasks
+        .where('goalId').equals(goal)
+        .and((t) => !t.deleted && t.state !== 'cancelled')
+        .toArray()
+      const parts = children.map((c) => c.progress)
+      if (tasks.length > 0) parts.push((tasks.filter((t) => t.state === 'done').length / tasks.length) * 100)
       // a deleted goal keeps its numbers (and its time of deletion, which
       // Recently deleted counts from); restoring it recomputes them
-      if (!g.deleted && (pct !== g.progress || status !== g.status)) {
-        await db.goals.put({ ...g, progress: pct, status, updatedAt: Date.now() })
-      }
-    }
+      if (parts.length === 0 || g.deleted) return g
+      const pct = Math.round(parts.reduce((s, n) => s + n, 0) / parts.length)
+      const patch: Partial<Goal> = {}
+      if (pct !== g.progress) patch.progress = pct
+      if (pct > 0 && g.status === 'not_started') patch.status = 'in_progress'
+      if (Object.keys(patch).length) await db.goals.update(goal, { ...patch, updatedAt: Date.now() })
+      return g
+    })
+    if (!g) break
     id = g.parentId
   }
   notifyChange()

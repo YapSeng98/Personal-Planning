@@ -378,6 +378,7 @@ const en: Dict = {
   // Today's clock dial (components/HeroDial.tsx)
   'today.dialDone': '{done} of {n} done', 'today.dialToday': 'Today', 'today.nextUp': 'Next',
   // the professional layout (2026-11-29: Vision Pro + Executive)
+  'nav.main': 'Main', 'task.titleLbl': 'Task title',
   'nav.more': 'More', 'bar.search': 'Search', 'bar.newTask': 'New task', 'today.week': 'Week {n}',
   'kpi.today': 'Today', 'kpi.doneOf': '{pct}% done', 'kpi.focused': '{time} focused',
   'kpi.next': 'Next up', 'kpi.in': 'in {time}', 'kpi.now': 'now', 'kpi.late': 'started', 'kpi.focus': 'Focus', 'kpi.allClear': 'All clear',
@@ -811,6 +812,7 @@ const zh: Dict = {
   // 今日时钟
   'today.dialDone': '完成 {done}/{n}', 'today.dialToday': '今天', 'today.nextUp': '下一个',
   // 专业布局
+  'nav.main': '主菜单', 'task.titleLbl': '任务标题',
   'nav.more': '更多', 'bar.search': '搜索', 'bar.newTask': '新任务', 'today.week': '第 {n} 周',
   'kpi.today': '今天', 'kpi.doneOf': '已完成 {pct}%', 'kpi.focused': '专注 {time}',
   'kpi.next': '下一个', 'kpi.in': '{time} 后', 'kpi.now': '现在', 'kpi.late': '已开始', 'kpi.focus': '专注', 'kpi.allClear': '全部完成',

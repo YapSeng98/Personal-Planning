@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { useToday } from '../lib/today'
 import { db, uuid, uuidFrom, todayStr, writeAndQueue, patchAndQueue, type Review, type NoteAttachment, onChanged } from '../db/db'
 import { applyAttachmentOps } from '../sync/fields'
 import { syncNow } from '../sync/engine'
@@ -111,6 +112,7 @@ export default function Reviews() {
   const [viewing, setViewing] = useState<NoteAttachment | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { t, lang } = useLang()
+  const today = useToday()
 
   // Auto-save bookkeeping. Refs, not state: the flush on period switch /
   // unmount runs in an effect cleanup and must see the values being left.
@@ -457,7 +459,7 @@ export default function Reviews() {
             type="date"
             className="rev-date-input"
             value={period.start}
-            max={todayStr()}
+            max={today}
             onChange={(e) => e.target.value && setAnchorDate(e.target.value)}
             aria-label={t('rev.date')}
           />

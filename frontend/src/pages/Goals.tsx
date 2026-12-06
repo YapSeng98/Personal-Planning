@@ -10,6 +10,7 @@ import Icon from '../components/Icon'
 import { useLang } from '../lib/i18n'
 import { useEscape } from '../lib/escape'
 import { useToday } from '../lib/today'
+import { compareNames } from '../lib/folders'
 import { paceOf, paceLine, type Pace } from '../lib/pace'
 import { type TFn } from '../lib/i18n'
 
@@ -38,7 +39,7 @@ function arrange(list: Goal[]): Goal[] {
   return [...list].sort((a, b) => rank(a) - rank(b)
     || (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999')
     || b.progress - a.progress
-    || a.title.localeCompare(b.title))
+    || compareNames(a.title, b.title))
 }
 
 /** A progress ring: the goal's colour says how it's doing. */

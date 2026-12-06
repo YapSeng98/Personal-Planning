@@ -1705,7 +1705,7 @@ button.sketch-attachment-link { background: none; border: none; padding: 0; font
 
 /* ---- hero: holo panel ---- */
 .hero-card {
-  --holo-edge: conic-gradient(from var(--holo-a, 0deg), #FF7A59, #FFB03A, #7a3cff00 30%, #FF7A59 55%, #FFB03A 70%, #7a3cff00 85%, #FF7A59);
+  --holo-edge: conic-gradient(from 0deg, #FF7A59, #FFB03A, #7a3cff00 30%, #FF7A59 55%, #FFB03A 70%, #7a3cff00 85%, #FF7A59);
   background:
     radial-gradient(420px 260px at 88% -10%, rgba(255,122,89,0.32), transparent 70%),
     radial-gradient(360px 260px at 0% 110%, rgba(255,176,58,0.18), transparent 70%),
@@ -1713,10 +1713,7 @@ button.sketch-attachment-link { background: none; border: none; padding: 0; font
     var(--holo-edge) border-box;
   border: 1px solid transparent;
   box-shadow: 0 0 0 1px rgba(255,122,89,0.08), 0 24px 60px -24px rgba(255,110,70,0.55), inset 0 0 60px rgba(255,122,89,0.06);
-  animation: holo-spin 8s linear infinite;
 }
-@property --holo-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-@keyframes holo-spin { to { --holo-a: 360deg; } }
 .hero-card::before { /* pulsing core glow */
   width: 280px; height: 280px; right: -90px; top: -120px;
   background: radial-gradient(circle, rgba(255,140,90,0.45), transparent 62%);

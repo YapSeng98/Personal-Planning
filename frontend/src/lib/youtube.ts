@@ -1,6 +1,6 @@
 // The hero-panel video is a personal, local-only preference (which video to
 // show), stored in localStorage — like the AI proxy URL in lib/ai.ts — not
-// synced through ServiceNow, so it can differ per device.
+// synced, so it can differ per device.
 
 const KEY = 'planner_youtube_url'
 

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { todayStr, type Review } from '../db/db'
+import { useToday } from '../lib/today'
 import { useLang } from '../lib/i18n'
 import Icon from './Icon'
 
@@ -24,7 +25,7 @@ export default function ReviewCalendar({ reviews, selected, onOpen }: {
 }) {
   const { t, lang } = useLang()
   const locale = lang === 'zh' ? 'zh-CN' : 'en-US'
-  const today = todayStr()
+  const today = useToday()
   const [month, setMonth] = useState(() => selected.start.slice(0, 8) + '01')
   // Follow the open review — but only when it isn't visible already: a week
   // that began last month, opened from this month's view, stays in view.

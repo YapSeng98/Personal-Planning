@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { db, uuid, todayStr, writeAndQueue, patchAndQueue, editTaskList, stopRepeatingFrom, skipDay, endSeries, rollUpGoal, nextCompletedAt, type Task, type Goal, type Project, type TaskState, type GoalType } from '../db/db'
+import { db, uuid, todayStr, addDays, writeAndQueue, patchAndQueue, editTaskList, stopRepeatingFrom, skipDay, endSeries, rollUpGoal, nextCompletedAt, type Task, type Goal, type Project, type TaskState, type GoalType } from '../db/db'
 import { patchFrom } from '../sync/fields'
 import { syncNow } from '../sync/engine'
 import Select from './Select'
@@ -13,6 +13,8 @@ import { parseExtras, fromDailyBrief, DAILY_BRIEF_URL } from '../lib/tasks'
 import { openAppFromClick } from '../lib/appWindow'
 import { aiEnabled, askAIJson, AI_FORMAT_ERROR } from '../lib/ai'
 import { showToast } from '../lib/toast'
+import { compareNames } from '../lib/folders'
+import { useToday } from '../lib/today'
 import Icon from './Icon'
 import RepeatPicker from './RepeatPicker'
 import { pickFrom, pickValue, pickStart, type RepeatPick } from '../lib/repeat'
@@ -85,6 +87,7 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
   const [aiParsing, setAiParsing] = useState(false)
   const [aiParseErr, setAiParseErr] = useState('')
   const { t, lang } = useLang()
+  const today = useToday()
   useEscape(onClose)
   // a new or changed repeat starts on the first day it lands on ("every
   // Mon, Wed" set on a Saturday → Monday); moving a day of one doesn't snap
@@ -112,7 +115,7 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
     db.goals
       .filter((g) => !g.deleted)
       .toArray()
-      .then((gs) => setGoals(gs.sort((a, b) => GOAL_LEVELS.indexOf(a.type) - GOAL_LEVELS.indexOf(b.type) || a.title.localeCompare(b.title))))
+      .then((gs) => setGoals(gs.sort((a, b) => GOAL_LEVELS.indexOf(a.type) - GOAL_LEVELS.indexOf(b.type) || compareNames(a.title, b.title))))
     db.projects.filter((p) => !p.deleted && !p.archived).toArray().then(setProjects)
   }, [])
 
@@ -280,8 +283,8 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
   const [copying, setCopying] = useState(false)
   const [copyDay, setCopyDay] = useState('')
   const [copyNote, setCopyNote] = useState('')
-  const tomorrow = todayStr(new Date(Date.now() + 86400_000))
-  const dayName = (d: string) => d === todayStr() ? t('task.today') : d === tomorrow ? t('task.tomorrow')
+  const tomorrow = addDays(today, 1)
+  const dayName = (d: string) => d === today ? t('task.today') : d === tomorrow ? t('task.tomorrow')
     : new Date(d + 'T00:00').toLocaleDateString(lang === 'zh' ? 'zh-CN' : undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
   async function copyTo(day: string) {
@@ -360,7 +363,7 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
             value={title}
             onChange={(e) => onTitle(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
-            aria-label="Task title"
+            aria-label={t('task.titleLbl')}
           />
           {!editing && aiEnabled() && (
             <>
@@ -377,7 +380,7 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
                 <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label={t('task.due')} />
               </div>
               <div className="quick-dates" role="group" aria-label={t('task.due')}>
-                {([['task.today', todayStr()], ['task.tomorrow', todayStr(new Date(Date.now() + 86400_000))], ['task.nextWeek', nextMonday(todayStr())]] as const).map(([key, d]) => (
+                {([['task.today', today], ['task.tomorrow', tomorrow], ['task.nextWeek', nextMonday(today)]] as const).map(([key, d]) => (
                   <button key={key} type="button" className={`qd ${due === d ? 'on' : ''}`} aria-pressed={due === d} onClick={() => setDue(d)}>{t(key)}</button>
                 ))}
               </div>
@@ -526,7 +529,7 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
               <button type="button" className="clear-link" onClick={() => { setCopying(false); setCopyNote('') }}>{t('common.cancel')}</button>
             </div>
             <div className="copy-days">
-              {([['task.today', todayStr()], ['task.tomorrow', tomorrow], ['task.nextWeek', nextMonday(todayStr())]] as const).map(([key, d]) => (
+              {([['task.today', today], ['task.tomorrow', tomorrow], ['task.nextWeek', nextMonday(today)]] as const).map(([key, d]) => (
                 <button key={key} type="button" className="btn copy-day" onClick={() => copyTo(d)} disabled={submitting}>{t(key)}</button>
               ))}
             </div>

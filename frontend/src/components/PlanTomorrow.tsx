@@ -15,7 +15,9 @@ export default function PlanTomorrow({ summary, onClose }: {
   summary: { done: number; total: number; focusedMin: number }
   onClose: () => void
 }) {
-  const today = todayStr()
+  // the day this sheet was opened on, kept while it's open: planning at
+  // 23:55 and typing at 00:01 still adds to the tomorrow you were planning
+  const [today] = useState(todayStr)
   const tomorrow = addDays(today, 1)
   const [open, setOpen] = useState<Task[]>([])
   const [repeating, setRepeating] = useState(0)

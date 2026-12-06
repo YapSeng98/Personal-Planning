@@ -4,7 +4,7 @@ import { shrinkImage } from '../lib/attach'
 import { storeFile, deleteStoredFiles, MAX_STORED_BYTES } from '../lib/files'
 import AttachmentChip from '../components/AttachmentChip'
 import DrawPad from '../components/DrawPad'
-import { folderOptions } from '../lib/folders'
+import { folderOptions, compareNames } from '../lib/folders'
 import { db, writeAndQueue, patchAndQueue, CHANGED, type DrawingNote, type NoteAttachment, type SketchFolder, type AttachmentOps } from '../db/db'
 import { applyAttachmentOps } from '../sync/fields'
 import { syncNow } from '../sync/engine'
@@ -115,7 +115,7 @@ export default function SketchDetail() {
 
   useEffect(() => {
     db.folders.filter((f) => !f.deleted).toArray().then((f) => {
-      f.sort((a, b) => a.name.localeCompare(b.name))
+      f.sort((a, b) => compareNames(a.name, b.name))
       setFolders(f)
     })
   }, [])
@@ -172,10 +172,16 @@ export default function SketchDetail() {
         setTitle(rec.title ?? '')
       }
       const el = editorRef.current
-      if (rec.kind === 'text' && el && rec.text !== undefined && rec.text !== el.innerHTML && el.innerHTML === savedHtmlRef.current) {
-        el.innerHTML = toEditorHtml(rec.text, rec.format === 'html')
-        savedHtmlRef.current = lastHtmlRef.current = el.innerHTML
-        snapshotRef.current() // another device's change is one undoable step here
+      const shownHtml = el?.innerHTML
+      if (rec.kind === 'text' && el && rec.text !== undefined && rec.text !== shownHtml && shownHtml === savedHtmlRef.current) {
+        // compared once cleaned: a stored note that cleaning changes would
+        // otherwise look new on every change and reset the caret
+        const html = toEditorHtml(rec.text, rec.format === 'html')
+        if (html !== shownHtml) {
+          el.innerHTML = html
+          savedHtmlRef.current = lastHtmlRef.current = el.innerHTML
+          snapshotRef.current() // another device's change is one undoable step here
+        }
       }
       const canvas = canvasRef.current
       if (rec.kind !== 'text' && canvas && !canvasDirtyRef.current && rec.dataUrl && rec.dataUrl !== savedDataUrlRef.current) {
