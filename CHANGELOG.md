@@ -6,6 +6,25 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-12-06
+
+- **Safer notes and goals, plus small fixes.** A note can no longer run
+  hidden code when it's shown: anything in a note that could act as the
+  app (a script, a booby-trapped picture or link) is removed before the
+  Notes list or the editor draws it, while bold, lists, headings, links and
+  pictures stay. When ticking a task updates its goal's progress, the goal
+  is no longer written back from an old copy, so a change made to it on
+  another device at the same moment is kept. Plan tomorrow keeps the day
+  you opened it for, even past midnight; the Reviews date picker and the
+  task form's Today / Tomorrow buttons move on at midnight (and Tomorrow is
+  right on clock-change days). Goal and folder pickers sort names like
+  everywhere else ("Week 2" before "Week 10", pinyin in Chinese). Focus
+  mode's music bars use less battery, and two more screen-reader labels
+  are in Chinese. The first deploy of this showed a blank page for about
+  five minutes (built without the Supabase settings); fixed in
+  [`c717d5c`](https://github.com/YapSeng98/Personal-Planning/commit/c717d5c).
+  [`c109bd4`](https://github.com/YapSeng98/Personal-Planning/commit/c109bd4)
+
 ## 2026-12-03
 
 - **YouTube on Today shows only videos you opened.** Resting the mouse on a
