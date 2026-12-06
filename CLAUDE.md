@@ -379,6 +379,25 @@ needed) → Dev → Code Checker → QA → Dev ships → PM reports.
   a short note naming the item id. A note from another tab only points to
   the board. Work on board items for your own role, the way the owner asked
   for them.
+- **Messaging:** SendMessage with the exact tab name: "Planner Main",
+  "Planner PM", "Planner UI Design", "Planner System Design", "Planner Dev",
+  "Planner Code Checker", "Planner QA". Only names starting "Planner " are
+  this team. The plain-named tabs and the NEXAUTO / BizTrack / Love Points
+  tabs belong to other projects. A tab that's closed or renamed: ListAgents
+  once, or ask Main.
+
+**Saving tokens (the owner's ask):**
+- This file is already in every tab's context and is the map of the app.
+  Don't explore the code to "learn" it. Open only what the task needs: grep
+  first, then read just that part.
+- Notes between tabs are 1–3 lines with the item id. Details go on the
+  board; never paste diffs, logs or whole files into a message.
+- Send work to the role's tab. Don't start that role as a subagent while
+  its tab is open: a subagent starts cold and re-reads everything.
+- QA runs only the checks and devices the change touches. Code Checker reads
+  the diff and the code around it.
+- When there's nothing to do, wait. Don't poll the board or ListAgents.
+  Answer the owner briefly, in plain words.
 
 ## Safety notes specific to this project
 
