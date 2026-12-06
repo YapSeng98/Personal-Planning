@@ -109,8 +109,11 @@ about other people beyond a first name:
   BizTrack: "Call Mei about the Tuesday meet-up", not her number;
 - the Planner's AI (Groq, through the owner's own helper) never gets a
   BizTrack task's notes;
-- a sub-app gets nothing from the Planner through these links. Option B reads
-  only its own tasks.
+- a sub-app gets nothing from the Planner through a link (A). Option B is
+  different: it signs in as the owner, so the database would let it read and
+  change the **whole** Planner account. Only this contract limits it to its own
+  tasks (by `source` or footer). That's why B is for the owner's own apps
+  only, and why A is recommended for anything new.
 
 ## What each sub-app would need (the owner decides, in that project)
 - **Daily Brief:** already on B. Next: set `source: 'daily-brief'` and
