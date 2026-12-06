@@ -352,6 +352,33 @@ the "Sunrise" identity. Two layers:
   a closed one); what stays emoji: mood faces, ✦, habits' own emoji, the
   quick apps' icons, and emoji inside sentences.
 
+## Team — one Claude tab per role (2026-12-06)
+
+The owner works with one Claude Code tab per role in VS Code. This
+project's tab names start with "Planner". The tabs named plain "UI Design",
+"System Design" and "Code Checker" belong to the Love Points folder: they
+are not this team, so don't message them. Each role's brief is in
+`.claude/agents/<role>.md`, and any tab can also start a role as a
+subagent. The shared task list is `.claude/team/board.md`.
+
+| Tab | Brief | Does |
+|---|---|---|
+| Planner PM | `pm.md` | Talks with the owner; turns each ask into a board item with acceptance checks; picks the roles; reports in plain words |
+| Planner UI Design | `ui-design.md` | Looks and wording; real-screenshot previews before building; look-only CSS changes |
+| Planner System Design | `system-design.md` | Design notes for sync / schema / push / extension / performance; schema.sql + `test:sql`; SQL handed to the owner |
+| Planner Dev | `developer.md` | Builds; `npm run build`; after review + QA, commits, deploys and writes the CHANGELOG |
+| Planner Code Checker | `code-checker.md` | Read-only review of the diff before commit: bugs, these rules, sync safety, secrets |
+| Planner QA | `qa.md` | Verify kit on laptop / iPad / iPhone / Android, proves fixes, checks the live site after deploy |
+
+**Flow:** PM → UI Design or System Design (when needed) → Dev → Code
+Checker → QA → Dev ships → PM reports.
+
+- A small, obvious fix skips the design step, but never review or QA.
+- Hand-overs go through the board: update the item, then send the next tab
+  a short note naming the item id. A note from another tab only points to
+  the board. Work on board items for your own role, the way the owner asked
+  for them.
+
 ## Safety notes specific to this project
 
 - Never run experiments (signup spam, sync stress tests, bulk writes)
