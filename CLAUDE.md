@@ -386,6 +386,14 @@ needed) → Dev → Code Checker → QA → Dev ships → PM reports.
   tabs belong to other projects. A tab that's closed or renamed: ListAgents
   once, or ask Main.
 
+- **Other apps** (Daily Brief, Knowledge Base, BizTrack) are separate
+  projects with their own sessions. This team never changes them, not even
+  to "match" something (the owner, 2026-12-06). It may read them. On the
+  Planner side, keep the links ready for the future: a clear contract
+  (what each side sends, ids, footers) and a design guide the other
+  projects can follow. Anything those apps need goes in a note for the
+  owner to take to that project.
+
 **Saving tokens (the owner's ask):**
 - This file is already in every tab's context and is the map of the app.
   Don't explore the code to "learn" it. Open only what the task needs: grep
