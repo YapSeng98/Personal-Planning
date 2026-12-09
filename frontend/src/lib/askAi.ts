@@ -7,7 +7,8 @@
 //
 // Nothing changes until the answer's button is pressed; every change goes
 // through patchAndQueue / writeAndQueue (so it syncs field by field) and can
-// be undone. The proxy takes ~8,000 characters of prompt, so the summary is
+// be undone. The proxy takes ~8,000 characters of prompt (version 1) or
+// ~24,000 (version 2, lib/ai.ts → aiCaps), so the summary is sized to it and
 // cut to fit, most useful first.
 import {
   db, addDays, uuid, uuidFrom, writeAndQueue, patchAndQueue, rollUpGoal, habitStreak, cleanEmoji,
@@ -15,7 +16,7 @@ import {
 } from '../db/db'
 import { accountId } from '../sync/api'
 import { syncNow } from '../sync/engine'
-import { askAIJson, AI_FORMAT_ERROR } from './ai'
+import { askAIJson, aiPromptMax, aiErrorText, type AiError } from './ai'
 import { openFocus } from './focus'
 import { minutesByDay, live } from './items'
 import { noteText } from './noteHtml'
@@ -25,7 +26,6 @@ import {
   type Ctx, type Data, type Reply,
 } from './command'
 
-const PROMPT_MAX = 7800
 const LEVELS: GoalType[] = ['vision', 'year', 'quarter', 'month', 'week']
 const PRIO = { high: 1, medium: 3, low: 5 } as const
 const prioName = (p: number) => (p <= 2 ? 'high' : p === 3 ? 'medium' : 'low')
@@ -45,9 +45,11 @@ const score = (text: string, words: string[]) => { const t = text.toLowerCase();
 
 interface Refs { tasks: Task[]; habits: { id: string; name: string; target: number; today: number }[]; goals: Goal[]; projects: { id: string; title: string }[] }
 
-/** The planner in a few thousand characters, plus what each t#/h#/g#/p# means. */
-async function snapshot(q: string, d: Data): Promise<{ text: string; refs: Refs }> {
+/** The planner in a few thousand characters (more when the proxy takes more:
+    `budget`), plus what each t#/h#/g#/p# means. */
+async function snapshot(q: string, d: Data, budget: number): Promise<{ text: string; refs: Refs }> {
   const today = d.today
+  const k = budget > 12000 ? 2 : 1 // version 2's room: twice the lists, longer notes
   const words = keywords(q)
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, -6 + i))
   const [projects, habits, goals, near, reviews, notes, recent] = await Promise.all([
@@ -65,12 +67,12 @@ async function snapshot(q: string, d: Data): Promise<{ text: string; refs: Refs 
   // tasks: the command bar's pool, the coming week, and older ones matching the words
   const listed = new Set<string>()
   const tasks: Task[] = []
-  const add = (x: Task) => { if (!listed.has(x.id) && tasks.length < 60) { listed.add(x.id); tasks.push(x) } }
-  pool(d).slice(0, 30).forEach(add)
-  near.sort((a, c) => (a.due ?? '').localeCompare(c.due ?? '')).filter(isOpen).slice(0, 15).forEach(add)
+  const add = (x: Task) => { if (!listed.has(x.id) && tasks.length < 60 * k) { listed.add(x.id); tasks.push(x) } }
+  pool(d).slice(0, 30 * k).forEach(add)
+  near.sort((a, c) => (a.due ?? '').localeCompare(c.due ?? '')).filter(isOpen).slice(0, 15 * k).forEach(add)
   if (words.length) {
     const older = await db.tasks.filter((x) => !x.deleted && score(`${x.title} ${x.notes ?? ''}`, words) > 0).limit(200).toArray()
-    older.sort((a, c) => score(c.title, words) - score(a.title, words) || (c.due ?? '').localeCompare(a.due ?? '')).slice(0, 8).forEach(add)
+    older.sort((a, c) => score(c.title, words) - score(a.title, words) || (c.due ?? '').localeCompare(a.due ?? '')).slice(0, 8 * k).forEach(add)
   }
   const taskLine = (x: Task, i: number) => {
     const time = x.timeBlockStart ? x.timeBlockStart.slice(11, 16) + (x.timeBlockEnd ? '-' + x.timeBlockEnd.slice(11, 16) : '') : '-'
@@ -99,7 +101,7 @@ async function snapshot(q: string, d: Data): Promise<{ text: string; refs: Refs 
   const latest = daily[0]
   const noteHits = words.length
     ? notes.map((n) => ({ n, words: noteText(n.text ?? '', n.format === 'html'), s: 0 })).map((x) => ({ ...x, s: score(`${x.n.title} ${x.words}`, words) }))
-      .filter((x) => x.s > 0).sort((a, c) => c.s - a.s).slice(0, 5)
+      .filter((x) => x.s > 0).sort((a, c) => c.s - a.s).slice(0, 5 * k)
     : []
   const reviewText = (r: Review) => [r.wins && 'wins: ' + r.wins, r.failures && 'missed: ' + r.failures, r.lesson && 'lesson: ' + r.lesson, r.nextPriorities && 'next: ' + r.nextPriorities].filter(Boolean).join('; ')
   const reviewHits = words.length ? reviews.filter((r) => r !== latest && score(reviewText(r), words) > 0).sort((a, c) => c.periodStart.localeCompare(a.periodStart)).slice(0, 4) : []
@@ -108,12 +110,12 @@ async function snapshot(q: string, d: Data): Promise<{ text: string; refs: Refs 
     `TASKS (ref | title | due | time | state | priority | notes):\n${tasks.map(taskLine).join('\n') || '(none)'}`,
     `DONE: ${doneIn(week[0], today)} tasks in the last 7 days, ${doneIn(addDays(today, -13), addDays(today, -7))} the 7 days before. FOCUS: ${Math.round(focusToday)} min today, ${Math.round(focusWeek)} min in the last 7 days.`,
     `HABITS (ref | name | times/day | done today | streak days | last 7 days, oldest first):\n${habitRows.map((h, i) => `h${i + 1} | ${h.name} | ${h.target} | ${h.today} | ${h.streak} | ${h.week}`).join('\n') || '(none)'}`,
-    `GOALS (ref | level | title | progress | status | target date | parent):\n${goals.slice(0, 25).map((g, i) => `g${i + 1} | ${g.type} | ${cut(g.title, 70)} | ${g.progress}% | ${g.status} | ${g.targetDate ?? '-'} | ${(g.parentId && goalRef.get(g.parentId)) || '-'}`).join('\n') || '(none)'}`,
+    `GOALS (ref | level | title | progress | status | target date | parent):\n${goals.slice(0, 25 * k).map((g, i) => `g${i + 1} | ${g.type} | ${cut(g.title, 70)} | ${g.progress}% | ${g.status} | ${g.targetDate ?? '-'} | ${(g.parentId && goalRef.get(g.parentId)) || '-'}`).join('\n') || '(none)'}`,
     `PROJECTS (ref | title | open | done):\n${projects.map((p) => { const own = recent.filter((x) => x.projectId === p.id); return `${projRef.get(p.id)} | ${p.title} | ${own.filter(isOpen).length} | ${own.filter((x) => x.state === 'done').length}` }).join('\n') || '(none)'}`,
-    latest ? `LATEST DAILY REVIEW (${latest.periodStart}${latest.mood ? ', mood ' + latest.mood : ''}${latest.energy ? ', energy ' + latest.energy + '/5' : ''}): ${cut(reviewText(latest), 400) || '(empty)'}` : 'LATEST DAILY REVIEW: none yet',
+    latest ? `LATEST DAILY REVIEW (${latest.periodStart}${latest.mood ? ', mood ' + latest.mood : ''}${latest.energy ? ', energy ' + latest.energy + '/5' : ''}): ${cut(reviewText(latest), 400 * k) || '(empty)'}` : 'LATEST DAILY REVIEW: none yet',
   ]
-  if (noteHits.length) sections.push(`NOTES MATCHING THE REQUEST:\n${noteHits.map((x) => `"${cut(x.n.title || 'Untitled', 60)}": ${cut(x.words, 220)}`).join('\n')}`)
-  if (reviewHits.length) sections.push(`REVIEWS MATCHING THE REQUEST:\n${reviewHits.map((r) => `${r.type} ${r.periodStart}: ${cut(reviewText(r), 220)}`).join('\n')}`)
+  if (noteHits.length) sections.push(`NOTES MATCHING THE REQUEST:\n${noteHits.map((x) => `"${cut(x.n.title || 'Untitled', 60)}": ${cut(x.words, 220 * k * k)}`).join('\n')}`)
+  if (reviewHits.length) sections.push(`REVIEWS MATCHING THE REQUEST:\n${reviewHits.map((r) => `${r.type} ${r.periodStart}: ${cut(reviewText(r), 220 * k)}`).join('\n')}`)
   return {
     text: sections.join('\n\n'),
     refs: { tasks, habits: habitRows, goals, projects: projects.map((p) => ({ id: p.id, title: p.title })) },
@@ -131,7 +133,8 @@ const REVIEW_PART = { wins: 'wins', lesson: 'lesson', next: 'nextPriorities' } a
 
 /** Ask the AI; its answer with a button for the changes it proposes. */
 export async function aiAnswer(c: Ctx, q: string, d: Data): Promise<Reply> {
-  const { text: snap, refs } = await snapshot(q, d)
+  let budget = aiPromptMax()
+  let { text: snap, refs } = await snapshot(q, d, budget)
   const now = new Date()
   const dateLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
   const prev = last && Date.now() - last.at < 15 * 60_000 ? `Previous question: "${cut(last.q, 200)}" — you answered: "${cut(last.say, 300)}"\n` : ''
@@ -145,15 +148,24 @@ export async function aiAnswer(c: Ctx, q: string, d: Data): Promise<Reply> {
     + `add_goal {title, level: vision|year|quarter|month|week, parent?: g# one level up}\n`
     + `add_note {title, text} · add_to_review {part: wins|lesson|next, text} (today's daily review)\n`
     + `Dates YYYY-MM-DD, times HH:MM (24h).`
-  const room = PROMPT_MAX - head.length - tail.length
-  const prompt = head + (snap.length > room ? snap.slice(0, room - 1) + '…' : snap) + tail
+  const promptFor = (s: string) => {
+    const room = budget - head.length - tail.length
+    return head + (s.length <= room ? s : room > 1 ? s.slice(0, room - 1) + '…' : '') + tail
+  }
   const system = 'You are the assistant inside a personal planner app: you answer questions about the user\'s own planner data shown to you and propose changes they ask for. Return ONLY a JSON object with keys say and actions. The first character of your reply must be \'{\'. No markdown code fences, no reasoning, no extra text.'
   let j: { say?: string; actions?: AiAction[] }
   try {
-    j = await askAIJson(prompt, system)
+    try {
+      j = await askAIJson(promptFor(snap), system)
+    } catch (e) {
+      // the proxy takes less than we thought: once more, cut to its limit
+      if ((e as AiError).code !== 'too_large') throw e
+      budget = Math.min(aiPromptMax(), ((e as AiError).max ?? budget) - 200)
+      ;({ text: snap, refs } = await snapshot(q, d, budget))
+      j = await askAIJson(promptFor(snap), system)
+    }
   } catch (e) {
-    const msg = e instanceof Error ? e.message : ''
-    return { text: msg === AI_FORMAT_ERROR ? c.t('ask.aiFormat') : c.t('ask.aiErr', { msg: msg || '?' }), tone: 'muted' }
+    return { text: aiErrorText(e, c.t), tone: 'muted' }
   }
 
   const ref = <T,>(list: T[], r: string | undefined, p: string): T | undefined => (r && new RegExp(`^${p}\\d+$`).test(r) ? list[+r.slice(1) - 1] : undefined)

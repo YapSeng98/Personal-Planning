@@ -14,6 +14,7 @@ import {
 } from '../db/db'
 import { syncNow } from '../sync/engine'
 import { aiEnabled } from './ai'
+import { startPlan } from './planDay'
 import { aiAnswer } from './askAi'
 import { parseExtras, moveTasksTo } from './tasks'
 import { openFocus, focusedTodayMin } from './focus'
@@ -332,8 +333,9 @@ async function progressReply(c: Ctx, d: Data): Promise<Reply> {
   return { text: parts.join(' · ') }
 }
 
-type Window = 'morning' | 'afternoon' | 'evening' | 'day'
-const WINDOWS: Record<Window, [number, number]> = { morning: [8 * 60, 12 * 60], afternoon: [13 * 60, 18 * 60], evening: [18 * 60, 22 * 60], day: [7 * 60, 22 * 60] }
+export type PlanWindow = 'morning' | 'afternoon' | 'evening' | 'day'
+type Window = PlanWindow
+export const WINDOWS: Record<Window, [number, number]> = { morning: [8 * 60, 12 * 60], afternoon: [13 * 60, 18 * 60], evening: [18 * 60, 22 * 60], day: [7 * 60, 22 * 60] }
 
 /** Give today's open tasks without a time a slot in the free part of a
     window — top task first, then by priority — around the blocks already set. */
@@ -368,6 +370,11 @@ function planReply(c: Ctx, d: Data, win: Window): Reply {
   const { slots, left, passed } = planSlots(d.todayTasks, win)
   const name = c.t(`ask.win.${win}`)
   if (passed) return { text: c.t('ask.planPassed', { win: name }), actions: [{ label: c.t('ask.planTomorrow'), primary: true, run: async () => { window.dispatchEvent(new CustomEvent(PLAN_TOMORROW)); return null } }] }
+  // with AI: its plan shows on the schedule as blocks to keep (lib/planDay.ts)
+  if (aiEnabled() && d.todayTasks.some((x) => isOpen(x) && !x.timeBlockStart)) {
+    void startPlan(win, c.t)
+    return { text: c.t('ai.planBelow'), tone: 'muted' }
+  }
   if (!slots.length) return { text: d.todayTasks.some(isOpen) ? c.t('ask.planAllTimed') : c.t('ask.planNothing'), tone: 'muted' }
   const lines = slots.map((s) => `${hhmm(s.start)} ${b(s.task.title)}`).join('\n')
   const tail = left.length ? '\n' + c.t('ask.planLeft', { n: left.length, end: hhmm(WINDOWS[win][1]) }) : ''

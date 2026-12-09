@@ -3,6 +3,9 @@ import { useLang } from '../lib/i18n'
 import { runCommand, suggestions, type Reply, type Act } from '../lib/command'
 import Icon from './Icon'
 import GlowEdge from './GlowEdge'
+import AiTaskSheet from './AiTaskSheet'
+import { aiEnabled } from '../lib/ai'
+import { looksLikeList } from '../lib/brainDump'
 
 /** **bold** → <b>, new lines kept; plain text otherwise (never HTML). */
 function Rich({ text }: { text: string }) {
@@ -28,6 +31,35 @@ export default function AskBar() {
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const seq = useRef(0)
+  // Brain dump: the pasted text the checklist sheet drafts tasks from
+  const [dump, setDump] = useState<string | null>(null)
+
+  /** A pasted list or paragraph doesn't fit the one-line bar: offer to make
+      tasks of it instead (the AI drafts them in a checklist sheet). */
+  function onPaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData('text/plain')
+    if (!aiEnabled() || !looksLikeList(text)) return
+    e.preventDefault()
+    seq.current++
+    const lines = text.split(/\r?\n/).filter((l) => l.trim()).length
+    const first = text.trim().split(/\r?\n/)[0]
+    setBusy(false)
+    setAsked(first.length > 70 ? first.slice(0, 69) + '…' : first + (lines > 1 ? ' …' : ''))
+    setReply({
+      text: t('ai.pasted', { n: lines }),
+      actions: [
+        { label: '✦ ' + t('ai.makeTasks'), primary: true, run: async () => { setDump(text); return null } },
+        { label: t('ask.cancel'), run: async () => { keepPaste(text); return null } },
+      ],
+    })
+  }
+  /** Cancel: the paste goes into the bar after all, on one line, as a plain
+      paste into a one-line box would (cut at the box's 300 characters). */
+  function keepPaste(text: string) {
+    const line = text.replace(/\s*\r?\n\s*/g, ' ').trim()
+    setQ((cur) => ((cur && !cur.endsWith(' ') ? cur + ' ' : cur) + line).slice(0, 300))
+    requestAnimationFrame(() => input.current?.focus())
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -92,6 +124,7 @@ export default function AskBar() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Escape') { e.currentTarget.blur(); close() } }}
+          onPaste={onPaste}
           placeholder={t('ask.placeholder')}
           aria-label={t('ask.label')}
           enterKeyHint="send"
@@ -131,6 +164,7 @@ export default function AskBar() {
           )}
         </div>
       )}
+      {dump !== null && <AiTaskSheet text={dump} onClose={() => setDump(null)} />}
     </div>
   )
 }

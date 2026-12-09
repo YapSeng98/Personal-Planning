@@ -15,6 +15,7 @@ import './styles/sky.css'
 import './styles/depth3d.css'
 import './styles/vision.css' // after every look: the app in one floating window (Vision)
 import './styles/layout.css' // the pro layout (Vision Pro + Executive): menu, top bar, Today/Plan/Stats
+import './styles/ai.css' // AI proposals: compact card, ghost preview, checklist sheet, suggestion chip
 import './styles/focus.css'
 import App from './App.tsx'
 import { applyTheme } from './lib/theme'

@@ -672,6 +672,9 @@ export default function Today() {
   const [editingHabit, setEditingHabit] = useState<Habit | 'new' | null>(null)
   const { videoId, nowPlaying } = useVideo()
   const [aiBrief, setAiBrief] = useState<string | null>(null)
+  // the streamed briefing keeps one key while its words arrive, so it isn't
+  // typed out again with every piece (Typewriter retypes a new key)
+  const [briefKey, setBriefKey] = useState<string | null>(null)
   const [briefState, setBriefState] = useState<'idle' | 'loading' | 'err'>('idle')
   const briefAuto = useRef(false)
   const { t, lang } = useLang()
@@ -778,6 +781,11 @@ export default function Today() {
     return () => window.removeEventListener(PLAN_TOMORROW, on)
   }, [])
 
+  // the briefing on screen, read before a stream starts so a cut-off one can
+  // put it back (a setAiBrief updater may run too late to read it)
+  const briefNow = useRef<string | null>(null)
+  useEffect(() => { briefNow.current = aiBrief }, [aiBrief])
+
   // AI daily briefing — cached per day; reads its own fresh data so it doesn't
   // re-run on every task toggle. Silently falls back to the rule-based text.
   const generateBrief = useCallback(async (force = false) => {
@@ -785,7 +793,7 @@ export default function Today() {
     const cacheKey = `planner_brief_${today}`
     if (!force) {
       const cached = localStorage.getItem(cacheKey)
-      if (cached) { setAiBrief(cached); return }
+      if (cached) { setBriefKey(null); setAiBrief(cached); return }
     }
     setBriefState('loading')
     try {
@@ -803,7 +811,17 @@ export default function Today() {
       const system = lang === 'zh'
         ? '你是用户简洁、温暖的每日规划教练。用2-3个短句：肯定进展，指出当下最重要的事，并给一个可执行的小建议。不要列表、不要标题、最多一个表情。直接用“你”称呼。不要输出任何思考过程或前言，直接给出最终的简报文字。用中文回复。'
         : "You are the user's concise, warm daily planning coach. In 2-3 short sentences: acknowledge progress, point at what matters most right now, and give one practical nudge. No lists, no headings, at most one emoji. Speak directly to 'you'. Do not include any reasoning or preamble — output only the final briefing text."
-      const text = await askAI(prompt, system)
+      const key = `ai-live:${Date.now()}`
+      const before = briefNow.current
+      let live = false
+      const text = await askAI(prompt, system, {
+        stream: true,
+        onText: (soFar) => {
+          if (!live) { live = true; setBriefKey(key) }
+          setAiBrief(soFar)
+        },
+      }).catch((e) => { if (live) { setAiBrief(before); setBriefKey(null) } throw e })
+      setBriefKey(key)
       setAiBrief(text)
       localStorage.setItem(cacheKey, text)
       setBriefState('idle')
@@ -815,7 +833,7 @@ export default function Today() {
   useEffect(() => {
     if (!aiEnabled()) return
     const cached = localStorage.getItem(`planner_brief_${today}`)
-    if (cached) { setAiBrief(cached); return }
+    if (cached) { setBriefKey(null); setAiBrief(cached); return }
     if (briefAuto.current) return
     briefAuto.current = true
     generateBrief()
@@ -989,7 +1007,7 @@ export default function Today() {
               </button>
             )}
           </div>
-          <div className="bt"><Typewriter text={aiBrief ?? (loaded ? briefingText(tasks, overdue.length, t) : '')} typeKey={aiBrief ? `ai:${aiBrief}` : loaded ? 'rule' : 'loading'} /></div>
+          <div className="bt"><Typewriter text={aiBrief ?? (loaded ? briefingText(tasks, overdue.length, t) : '')} typeKey={aiBrief ? briefKey ?? `ai:${aiBrief}` : loaded ? 'rule' : 'loading'} /></div>
         </div>
         <AskBar />
       </div>

@@ -1,0 +1,102 @@
+/* AI proposals (P-010, 2026-12-06): one look for every ✦ suggestion, in every look.
+   Structure only; colours come from each look's tokens (--accent, --ok, --text-*, --hairline).
+
+   The CARD is the Ask answer card itself. A proposal renders the same markup as
+   AskBar's answer, with one extra class:
+     <div class="ask-answer ai-card"> .ask-who (✦ Planner + .ask-x) · .ask-q · .ask-a · .ask-acts </div>
+   so app.css and every look (cosmic, lunar, glass, pro) style it already. The
+   thinking line is .ask-thinking (already exempt from the rest pause).
+
+   This file adds: the compact strip, the ghost preview, the checklist sheet,
+   the suggestion chip and the privacy line. Only transform/opacity animate. */
+
+/* ---- Card placed in a page (outside Today's header) ---- */
+.ai-card { margin: 0 0 0.75rem; }
+
+/* compact strip: one line on top of a panel ("✦ 4 blocks suggested · Accept all · Dismiss").
+   Markup: .ask-answer.ai-card.compact > .ask-who (✦ only) + .ask-a + .ask-acts (no .ask-x: Dismiss closes it) */
+.ai-card.compact { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.7rem;
+  padding: 0.5rem 0.55rem 0.5rem 0.85rem; border-radius: 16px; }
+.ai-card.compact .ask-who { flex: 0 0 auto; }
+.ai-card.compact .ask-a { flex: 1 1 10rem; margin: 0; font-size: 0.86rem; font-weight: 600; }
+.ai-card.compact .ask-acts { flex: 0 0 auto; margin: 0; gap: 0.4rem; }
+.ai-card.compact .ask-acts .btn { padding: 0.4rem 0.85rem; font-size: 0.8rem; }
+
+/* ---- Ghost: something the AI proposes, shown where it would land, until accepted ----
+   Add .ai-ghost to the real element (.sched-blk, .tcard, .goal-card, a Map node).
+   Dashed accent outline, faint accent fill, 60% opacity. Tap = keep that one. */
+.ai-ghost { opacity: 0.6; outline: 1.5px dashed var(--accent-bright, var(--accent)); outline-offset: -1.5px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent) !important; box-shadow: none !important;
+  cursor: pointer; transition: opacity 160ms var(--ease); animation: ai-ghost-in 420ms var(--spring-soft) both; }
+.ai-ghost:hover, .ai-ghost:focus-visible { opacity: 0.85; }
+@keyframes ai-ghost-in { from { opacity: 0; transform: scale(0.97); } }
+/* a schedule block: accent instead of its own colour, and a ✦ before the name */
+.sched-blk.ai-ghost { --c: var(--accent) !important; }
+.sched-blk.ai-ghost .sb-t::before { content: '✦ '; color: var(--accent-bright, var(--accent)); }
+
+/* ---- Checklist sheet: the AI's list to tick, edit and add (brain dump, goal steps, tasks from a note) ----
+   .sheet-backdrop > .sheet.ai-sheet >
+     .sheet-body > .ai-sheet-h (.ai-spark ✦ + <b>title</b> + .ask-x) · .ai-privacy? · ul.ai-list > li.ai-item
+     .row.sheet-actions (Cancel · .btn-primary "Add 5 tasks")
+   li.ai-item > .check(.on) + .ai-item-main > input.ai-item-title + .ai-item-meta > .ai-chip… + .tchip
+   An unticked row gets .off. A child (goal steps) gets .sub. */
+.ai-sheet { max-width: 620px; }
+.ai-sheet-h { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.35rem; }
+.ai-sheet-h b { flex: 1; font-size: 1.05rem; font-weight: 700; color: var(--text-1); }
+.ai-spark { color: var(--accent-bright, var(--accent)); font-size: 1rem; line-height: 1; }
+.ai-list { list-style: none; margin: 0.4rem 0 0.6rem; padding: 0; }
+.ai-item { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.65rem 0;
+  border-top: 1px solid var(--hairline); transition: opacity 160ms var(--ease); }
+.ai-item:first-child { border-top: 0; }
+.ai-item > .check { margin-top: 0.55rem; border-radius: 50%; }
+.ai-item.off .ai-item-main { opacity: 0.45; }
+.ai-item.sub { padding-left: 1.6rem; }
+.ai-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+/* the title edits in place: plain text until focused */
+.sheet input[type='text'].ai-item-title { background: transparent; border-color: transparent; padding: 0.4rem 0.5rem; margin-left: -0.5rem;
+  width: calc(100% + 0.5rem); font-size: 1rem; font-weight: 600; color: var(--text-1); border-radius: 10px; }
+.sheet input[type='text'].ai-item-title:hover { border-color: var(--hairline); }
+.sheet input[type='text'].ai-item-title:focus { background: var(--glass); border-color: var(--accent); outline: none; }
+.ai-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+
+/* ---- Chip: a value in a row (date, time, priority) that opens its picker ---- */
+.ai-chip { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 28px; padding: 0 0.7rem;
+  border-radius: 999px; border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.045);
+  color: var(--text-2); font: inherit; font-size: 0.75rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ai-chip:hover { color: var(--text-1); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.ai-chip .ai-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pc, var(--accent)); }
+/* 44px to tap on touch screens without changing the look */
+@media (pointer: coarse) { .ai-chip::after { content: ''; position: absolute; inset: -8px -2px; } }
+
+/* ---- Suggestion chip: the AI's advice on one row (e.g. Clear overdue: "✦ Thu, a light day") ----
+   button.ai-suggest > span ✦ + text · .ai-suggest-why under it for the reason.
+   After accepting, the same chip gets .done and reads "Moved to Thu · Undo". */
+.ai-suggest { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 30px; padding: 0 0.75rem;
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text-1);
+  font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: transform 420ms var(--spring); }
+.ai-suggest::before { content: '✦'; color: var(--accent-bright, var(--accent)); }
+.ai-suggest:active { transform: scale(0.96); }
+.ai-suggest.done { border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.ai-suggest.done::before { content: '✓'; color: var(--ok); }
+.ai-suggest-why { display: block; margin-top: 0.2rem; font-size: 0.75rem; color: var(--text-3); }
+@media (pointer: coarse) { .ai-suggest::after { content: ''; position: absolute; inset: -7px -2px; } }
+
+/* ---- Privacy line: shown once, under the button, the first time a feature sends a note's or goal's text ---- */
+.ai-privacy { margin: 0.1rem 0 0.4rem; font-size: 0.75rem; color: var(--text-3); }
+
+@media (prefers-reduced-motion: reduce) { .ai-ghost, .ai-suggest { animation: none; transition: none; } }
+
+/* ---- Dev (P-010 build): layout only, for the pieces the build added ---- */
+/* a chip that opens the native date / time picker: the real input lies over it, unseen.
+   Above the chip's own ::after (its 44px tap area on touch screens), and as big
+   as that area there, so a tap anywhere on it opens the picker. */
+.ai-chip-pick { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; margin: 0; font-size: 16px; }
+@media (pointer: coarse) { .ai-chip-pick { inset: -8px auto auto -2px; width: calc(100% + 4px); height: calc(100% + 16px); } }
+.ai-sheet-err { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.4rem 0; }
+.ai-sheet-err .ask-a { margin: 0; flex: 1 1 12rem; }
+/* "✦ Plan my day" on the schedule: right of the header line; under the empty line */
+.sched-h { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.sched-plan-row { margin-top: 0.6rem; }
+.sched-plan:disabled { opacity: 0.55; cursor: default; }
+.ai-card.compact .sched-plan-why { flex-basis: 100%; margin: 0; }

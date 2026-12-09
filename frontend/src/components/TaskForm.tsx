@@ -15,6 +15,8 @@ import { aiEnabled, askAIJson, AI_FORMAT_ERROR } from '../lib/ai'
 import { showToast } from '../lib/toast'
 import { compareNames } from '../lib/folders'
 import { useToday } from '../lib/today'
+import { looksLikeList } from '../lib/brainDump'
+import AiTaskSheet from './AiTaskSheet'
 import Icon from './Icon'
 import RepeatPicker from './RepeatPicker'
 import { pickFrom, pickValue, pickStart, type RepeatPick } from '../lib/repeat'
@@ -56,6 +58,8 @@ const GOAL_LEVELS: GoalType[] = ['vision', 'year', 'quarter', 'month', 'week']
 export default function TaskForm({ task, preset, onClose }: { task: Task | null; preset?: { goalId?: string }; onClose: () => void }) {
   const editing = task !== null
   const [title, setTitle] = useState(task?.title ?? '')
+  // Brain dump: the text the checklist sheet is drafting tasks from
+  const [dump, setDump] = useState<string | null>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
   // Titles can run long (quick-add notes, pasted text) — grow the field to
   // fit instead of clipping the end of the line off-screen.
@@ -365,14 +369,18 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
             aria-label={t('task.titleLbl')}
           />
-          {!editing && aiEnabled() && (
+          {!editing && aiEnabled() && (looksLikeList(title) ? (
+            // a pasted list or paragraph: Brain dump makes several tasks of it
+            <button type="button" className="btn ai-draft-btn" onClick={() => setDump(title)}>✦ {t('ai.makeTasks')}</button>
+          ) : (
             <>
               <button type="button" className="btn ai-draft-btn" onClick={parseWithAI} disabled={!title.trim() || aiParsing}>
                 {aiParsing ? t('task.aiParsing') : t('task.aiParse')}
               </button>
               {aiParseErr && <div className="ai-status err">{aiParseErr}</div>}
             </>
-          )}
+          ))}
+          {dump !== null && <AiTaskSheet text={dump} onClose={() => setDump(null)} onAdded={onClose} />}
           <div className="form-grid">
             <div className="f">
               <label className="fl">{t('task.due')}</label>

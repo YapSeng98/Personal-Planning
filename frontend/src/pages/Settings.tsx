@@ -12,7 +12,7 @@ import RestoreSheet from '../components/RestoreSheet'
 import { useNowPlaying, canUseExtension, olderVersion, EXTENSION_VERSION, EXTENSION_ZIP } from '../lib/nowPlaying'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { getBg, setBg, BGS, type Bg } from '../lib/bg'
-import { getAiUrl, setAiUrl, askAI, clearAiUrlLocal } from '../lib/ai'
+import { getAiUrl, setAiUrl, askAI, clearAiUrlLocal, checkAiCaps, aiErrorText } from '../lib/ai'
 import { getYoutubeUrl, setYoutubeUrl, extractYoutubeId } from '../lib/youtube'
 import { useLang, LANGS, type Lang } from '../lib/i18n'
 import { appsInWindow, setAppsInWindow, QUICK_APPS, useShownApps, setAppShown } from '../lib/appWindow'
@@ -216,10 +216,12 @@ export default function Settings() {
   async function testAi() {
     setAiTest({ state: 'testing', msg: '' })
     try {
-      const reply = await askAI('Reply with exactly: OK', 'You are a connection test. Reply briefly.')
-      setAiTest({ state: 'ok', msg: reply.slice(0, 40) || 'connected' })
+      const caps = await checkAiCaps()
+      await askAI('Reply with exactly: OK', 'You are a connection test. Reply briefly.')
+      const mode = caps.v < 2 ? 'set.aiV1' : caps.auth === 'owner' ? 'set.aiV2owner' : caps.auth === 'account' ? 'set.aiV2account' : 'set.aiV2off'
+      setAiTest({ state: 'ok', msg: t(mode) })
     } catch (e) {
-      setAiTest({ state: 'err', msg: e instanceof Error ? e.message : 'failed' })
+      setAiTest({ state: 'err', msg: aiErrorText(e, t) })
     }
   }
 
@@ -363,7 +365,7 @@ export default function Settings() {
             {aiTest.state === 'testing' ? t('set.aiTesting') : t('set.aiTest')}
           </button>
         </div>
-        {aiTest.state === 'ok' && <div className="ai-status ok">✓ {t('set.aiOk')}</div>}
+        {aiTest.state === 'ok' && <div className="ai-status ok">✓ {t('set.aiOk')} {aiTest.msg}</div>}
         {aiTest.state === 'err' && <div className="ai-status err">✕ {aiTest.msg}</div>}
       </div>
 

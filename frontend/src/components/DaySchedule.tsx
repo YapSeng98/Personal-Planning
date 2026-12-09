@@ -3,6 +3,10 @@ import { projectColorVar } from '../lib/projectColors'
 import { hm } from '../lib/timer'
 import { useLang } from '../lib/i18n'
 import { useState } from 'react'
+import { aiEnabled } from '../lib/ai'
+import { useToday } from '../lib/today'
+import { usePlan, startPlan, acceptGhost, acceptAll, dismissPlan } from '../lib/planDay'
+import { hhmm, isOpen } from '../lib/command'
 
 /** How the schedule colours its blocks (2026-12-01 — the owner: "make it can
     change color, so can differentiate": three tasks of one project were three
@@ -77,19 +81,56 @@ export default function DaySchedule({ tasks, now, projects, onOpen, color = 'eac
   onOpen: (task: Task) => void
 }) {
   const { t } = useLang()
-  const blocks = layout(tasks)
-  if (!blocks.length) return <div className="card sched-card sched-empty">{t('sched.empty')}</div>
+  const today = useToday()
+  // Plan my day's proposals (lib/planDay.ts): drawn as ghosts where they'd go
+  const plan = usePlan()
+  const planOn = plan.day === today && plan.status !== 'idle'
+  const ghosts = planOn ? plan.ghosts.filter((g) => tasks.some((x) => x.id === g.taskId && isOpen(x) && !x.timeBlockStart)) : []
+  const ghostIds = new Set(ghosts.map((g) => g.taskId))
+  const blocks = layout([
+    ...tasks.filter((x) => !ghostIds.has(x.id)),
+    ...ghosts.map((g) => ({ ...tasks.find((x) => x.id === g.taskId)!, timeBlockStart: `${today}T${hhmm(g.start)}`, timeBlockEnd: `${today}T${hhmm(g.end)}` })),
+  ])
+  const planBtn = aiEnabled() && tasks.some((x) => isOpen(x) && !x.timeBlockStart) && (
+    <button type="button" className="ai-suggest sched-plan" disabled={plan.status === 'thinking' && planOn} onClick={() => startPlan('day', t)}>
+      {t('ai.plan')}
+    </button>
+  )
+  const strip = planOn && (
+    <div className="ask-answer ai-card compact" role="status" aria-live="polite">
+      <span className="ask-who" aria-hidden>✦</span>
+      {plan.status === 'thinking'
+        ? <span className="ask-a ask-thinking">{t('ai.planning')}</span>
+        : <span className="ask-a">{ghosts.length ? t(ghosts.length === 1 ? 'ai.blocks1' : 'ai.blocksN', { n: ghosts.length }) : plan.note}</span>}
+      <div className="ask-acts">
+        {plan.status === 'ready' && !!ghosts.length && <button type="button" className="btn btn-primary" onClick={() => acceptAll(t)}>{t('ai.acceptAll')}</button>}
+        <button type="button" className="btn" onClick={dismissPlan}>{t(ghosts.length || plan.status === 'thinking' ? 'ai.dismiss' : 'common.close')}</button>
+      </div>
+      {plan.status === 'ready' && !!ghosts.length && plan.note && <span className="ai-suggest-why sched-plan-why">{plan.note}</span>}
+    </div>
+  )
+  if (!blocks.length) {
+    return (
+      <div className="card sched-card sched-empty">
+        {strip}
+        {t('sched.empty')}
+        {planBtn && <div className="sched-plan-row">{planBtn}</div>}
+      </div>
+    )
+  }
   const nowH = now / 60
   const first = Math.min(8, Math.floor(Math.min(...blocks.map((b) => b.s))))
   const last = Math.max(20, Math.ceil(Math.max(...blocks.map((b) => b.e))))
   const H0 = Math.max(0, first), H1 = Math.min(24, last)
-  const open = blocks.filter((b) => b.task.state !== 'done')
+  const open = blocks.filter((b) => b.task.state !== 'done' && !ghostIds.has(b.task.id))
   const planned = open.reduce((n, b) => n + (b.e - b.s), 0)
   const pct = (h: number) => `${((h - H0) / (H1 - H0)) * 100}%`
   return (
     <div className="card sched-card">
+      {strip}
       <div className="sched-h">
         <span className="num">{open.length === 1 ? t('sched.sum1', { time: hm(planned) }) : t('sched.sum', { n: open.length, time: hm(planned) })}</span>
+        {planBtn}
       </div>
       <div className="sched-grid" style={{ ['--hrs' as string]: H1 - H0 }}>
         {Array.from({ length: H1 - H0 }, (_, i) => (
@@ -101,11 +142,12 @@ export default function DaySchedule({ tasks, now, projects, onOpen, color = 'eac
             const c = color === 'each' ? EACH[bi % EACH.length] : color === 'priority' ? byPriority(b.task.priority) : proj ? projectColorVar(proj.color) : 'var(--accent)'
             const tall = b.e - b.s >= 0.9
             const span = `${b.task.timeBlockStart!.slice(11, 16)}${b.task.timeBlockEnd ? '–' + b.task.timeBlockEnd.slice(11, 16) : ''}`
+            const ghost = ghostIds.has(b.task.id)
             return (
               <button
-                key={b.task.id}
+                key={(ghost ? 'ghost-' : '') + b.task.id}
                 type="button"
-                className={`sched-blk ${b.task.state === 'done' ? 'done' : ''} ${tall ? 'tall' : 'short'} ${nowH >= b.s && nowH < b.e && b.task.state !== 'done' ? 'now' : ''}`}
+                className={`sched-blk ${b.task.state === 'done' ? 'done' : ''} ${tall ? 'tall' : 'short'} ${!ghost && nowH >= b.s && nowH < b.e && b.task.state !== 'done' ? 'now' : ''} ${ghost ? 'ai-ghost' : ''}`}
                 style={{
                   top: pct(Math.max(b.s, H0)),
                   height: `calc(${((Math.min(b.e, H1) - Math.max(b.s, H0)) / (H1 - H0)) * 100}% - 2px)`,
@@ -113,8 +155,8 @@ export default function DaySchedule({ tasks, now, projects, onOpen, color = 'eac
                   width: `calc(${100 / b.cols}% - 3px)`,
                   ['--c' as string]: c,
                 }}
-                onClick={() => onOpen(b.task)}
-                aria-label={`${b.task.title}, ${span}`}
+                onClick={() => (ghost ? acceptGhost(b.task.id, t) : onOpen(b.task))}
+                aria-label={ghost ? t('ai.ghost', { title: b.task.title, time: span }) : `${b.task.title}, ${span}`}
                 title={`${b.task.title} · ${span}`}
               >
                 <span className="sb-t">{b.task.title}</span>
