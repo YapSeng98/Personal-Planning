@@ -1,0 +1,135 @@
+/* Easier to read and to tap (P-009, 2026-12-06; design guide docs/design-guide.md).
+   Loaded after layout.css and ai.css, before focus.css. Looks only, no markup.
+   1. secondary text and panels: grey derived from each look's own --text-1, firmer panels in the sky looks
+   2. nothing under 12px; labels in sentence case, never cut
+   3. one job per colour on the number cards
+   4. touch screens: every control at least 44px to tap; the look stays the same */
+
+/* ---- 1. Secondary text and panels ----
+   The greys come from each look's own text colour (so Moon stays neutral, Galaxy stays blue).
+   Panels in the dark looks were 42% see-through; over the bright planet grey text fell to ~2–3.4:1. */
+:root[data-bg='cosmic'] {
+  --text-2: color-mix(in srgb, var(--text-1) 84%, var(--surface));
+  --text-3: color-mix(in srgb, var(--text-1) 72%, var(--surface));
+  --v-mute: color-mix(in srgb, var(--text-1) 80%, transparent);
+  --v-card: rgba(24, 26, 48, 0.78); --v-card-hi: rgba(36, 38, 66, 0.86);
+}
+:root[data-lunar] { --v-card: rgba(14, 14, 18, 0.8); --v-card-hi: rgba(28, 28, 34, 0.88); }
+:root[data-galaxy] { --v-card: rgba(16, 20, 44, 0.78); }
+:root:is([data-bg='graphite'], [data-bg='ops']) {
+  --text-2: color-mix(in srgb, var(--text-1) 80%, var(--surface));
+  --text-3: color-mix(in srgb, var(--text-1) 68%, var(--surface));
+}
+/* text that sits straight on the sky (page subtitles, section names): a soft dark halo, so it
+   reads over the planet too. The sky itself stays sharp. */
+:root[data-bg='cosmic'] :is(.greet .sub, .page-head .sub, .section-h, .gl-name, .gl-count, .gl-avg, .goals-tools-hint, .wk-range, .tasks-h h2, .tasks-h .sub) {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 14px rgba(3, 4, 16, 0.75), 0 0 28px rgba(3, 4, 16, 0.5);
+}
+@media (max-width: 639px) { :root[data-sky] :is(.greet .sub, .page-head .sub) { max-width: 66vw; } }   /* phones: wrap before the planet */
+:root[data-bg='cosmic'] :is(.gl-name, .gl-count, .gl-avg) { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 10px rgba(3, 4, 16, 0.9), 0 0 24px rgba(3, 4, 16, 0.7); }
+:root[data-bg='cosmic'] :is(.greet .sub, .page-head .sub) { color: color-mix(in srgb, var(--text-1) 92%, transparent) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 10px rgba(3, 4, 16, 0.9), 0 0 24px rgba(3, 4, 16, 0.7); }
+
+/* the level's average sits on the sky beside its name: full text colour (it was ~3.4:1 over the planet on Android) */
+:root:is([data-bg='cosmic'], [data-bg='graphite'], [data-bg='ops']) .gl-avg { color: var(--text-1); }
+
+/* segmented controls that sit straight on the sky get a firm backing */
+:root[data-bg='cosmic'] .shell-main .view-seg { background: rgba(14, 16, 36, 0.8) !important; }   /* beats vision.css's :is(.btn:not(…), .view-seg) */
+:root[data-lunar] .shell-main .view-seg { background: rgba(10, 10, 12, 0.82) !important; }
+/* so does Today's "Plan tomorrow", a dashed pill straight on the sky: it fell to 1.0–1.8:1 where the planet's ring (Nebula) or
+   the galaxy's core passes behind it (iPad, Android, any window that size). A halo isn't enough there (1.1–3.8:1), so it gets
+   the same backing as the segmented control just below it: 6.5:1 or better. */
+:root[data-bg='cosmic'] .ptm-open { background: rgba(14, 16, 36, 0.8); }
+:root[data-lunar] .ptm-open { background: rgba(10, 10, 12, 0.82); }
+
+/* ---- 2. Nothing under 12px ---- */
+.shell-main :is(.kpi-k, .kpi-when, .hcx-count, .hcx-streak, .tcard .tspent, .tcard .ttime, .tcard .ttime-m, .twhy-k, .pace-line,
+  .gl-count, .gl-avg, .gc-parent, .gc-status, .gc-date, .wk-range, .day-h .n, .day-load, .day-done, .task-row .when, .sched-hr span) { font-size: 0.75rem !important; }
+.shell-main .ga-split .pace-line, .goals-grid .goal-stalled .goal-step, .shell-main .sched-color button { font-size: 0.75rem !important; }
+.shell-main .week-days .day-card .day-h .d, .shell-main .week-days .day-h .n { font-size: 0.75rem !important; }
+.shell-main .sched-blk .sb-t, .shell-main .sched-blk.short .sb-t { font-size: 0.75rem; line-height: 1.2; }
+.shell-main .sched-blk .sb-s, .shell-main .sched-blk.short .sb-s { font-size: 0.75rem; line-height: 1.2; }
+.sched-hr span { left: -48px; }
+.ab-search .kbd, .kbd { font-size: 0.75rem; }
+.gring b small, .kpi-v small { font-size: max(0.75rem, 0.42em); }
+.sheet .fl { font-size: 0.75rem; text-transform: none; letter-spacing: 0.01em; }
+.sheet .clear-link { font-size: 0.75rem; }
+/* Ops' monospace section headings were 11.2px */
+:root[data-bg='ops'] .section-h, :root[data-bg='ops'] .today-grid .section-h, :root[data-bg='ops'] .section-h .sec-sum { font-size: 0.75rem; }
+/* labels in spaced capitals → sentence case, allowed to wrap, never cut */
+.shell-main .kpi-k { text-transform: none; letter-spacing: 0.01em; white-space: normal; overflow: visible; text-overflow: clip; color: var(--text-2); }
+.twhy-k { text-transform: none; letter-spacing: 0.01em; }
+/* phones: Goals' four numbers keep their names (the label kept room for a ring that's hidden there) */
+@media (max-width: 639px) {
+  .shell-main .goals-kpis .kpi-k { max-width: none; font-size: 0.75rem !important; letter-spacing: 0; line-height: 1.15; }
+  .shell-main .goals-kpis .kpi { padding: 10px 4px !important; }
+}
+
+/* ---- 3. One job per colour (design guide §3): accent = the app and what's selected,
+   green = done / on pace, red = late, amber only next to words. ---- */
+:root { --k-next: var(--accent); }
+.goals-kpis .kpi-streak { --kc: var(--ok); }          /* Goals → Done */
+.kpi-busy { --kc: var(--text-3); }                     /* Plan → Busiest day: information, not a status */
+
+/* Graphite: white on its indigo button was 4.08:1; the button is one step deeper (4.7:1), the accent elsewhere unchanged */
+:root[data-bg='graphite'] .btn-primary { background: #5E6AD2; }
+:root[data-bg='graphite'] .btn-primary:hover { background: var(--accent); }
+
+/* ---- 4. Touch screens: 44px to tap, the look unchanged ---- */
+@media (pointer: coarse) {
+  /* an invisible tap area around small buttons */
+  /* :where() = no weight: a control that's placed absolutely (e.g. the number card's Focus button on iPads) keeps its place */
+  /* the search buttons too: the menu's (62×40) and the top bar's (38×38, with its two neighbours, 38px tall) on iPads; the round
+     corner buttons on phones (40×40: search and, beside it, settings), which are fixed already, so they only get the area */
+  :where(.ask-chips button, .kpi-go, .hx-best, .hcx-add, .sched-color button, .view-seg button, .ttimer, .ptm-open, .gl-add,
+    .goals-tools button, .seg button, .wk-arrow, .day-done, .drag-grip, .qd, .clear-link, .ask-x, .ai-card .btn,
+    .nav-search-btn, .ab-search, .ab-sync, .ab-new) { position: relative; }
+  :is(.ask-chips button, .kpi-go, .hx-best, .hcx-add, .sched-color button, .view-seg button, .ttimer, .ptm-open, .gl-add,
+    .goals-tools button, .seg button, .wk-arrow, .day-done, .drag-grip, .qd, .clear-link, .ask-x, .ai-card .btn,
+    .nav-search-btn, .ab-search, .ab-sync, .ab-new, .search-mobile, .gear-mobile)::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  .hcx-add, .hx-best { z-index: 1; }                 /* above the carousel stage just under them */
+  @media (max-width: 639px) { .kpi .kpi-go { position: relative; inset: auto; } }   /* static on phones: a box for its tap area, no offsets */
+  /* rows that scroll sideways clip their children: give the row the room instead */
+  .ask-chips, .today-grid .hero-card .ask-chips { padding-block: 5px; margin-block: -5px; }   /* phones: layout.css sets this row's padding */
+  /* the tick: app.css gave it ~40px (::after inset -9px); ::before is the done ring's animation, so ::after it stays */
+  .check::after { inset: auto; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+  /* Plan's day rows: the tick and the drag handle each get their own 44px; rows grow to 44px on touch */
+  .day-card .task-row { min-height: 44px; padding-block: 0; }
+  .week-days .day-card .task-row { gap: 10px; }
+  .day-card .task-row .check { z-index: 1; }
+  .day-card .drag-grip::after { left: auto; right: 0; width: 44px; transform: translateY(-50%); }   /* grows left, away from the tick */
+  .day-card .day-done { margin-top: 11px; }          /* "1 done" clear of the last row's tick */
+  /* the task sheet */
+  .prio-seg { height: 46px; }                        /* 44px buttons inside its 1px border */
+  .step .step-text, .sheet .chip-toggle { min-height: 44px; }
+  :is(.greet, .page-head) .btn { min-height: 44px; }  /* + Goal and the other page buttons */
+  /* clipped boxes (overflow hidden) grow by padding, with a margin that takes it back */
+  button:is(.kpi-title, .title-btn) { padding-block: 12px; margin-block: -12px; }
+  /* a habit's name: 22px more below it (downward only: the ring above keeps its taps), and at least 44px wide.
+     content-box: a button counts its padding inside its min-height, so the 22px had eaten the name's own two-line box and the
+     name and the count under it sat 8px and 15px higher than on a computer. Above the count line (z-index), which lies on
+     those 22px: without it a tap there did nothing. */
+  button.hcx-name { box-sizing: content-box; position: relative; z-index: 1; min-width: 44px; padding-bottom: 22px; margin-bottom: -22px; }
+  button.add-inline, .add-inline { padding-block: 8px !important; margin-block: -8px !important; min-height: 44px; }
+  /* fields and rows that were a few px short */
+  :is(#ask-input, .ask-bar input, .step-text, .search-input) { min-height: 44px; }
+  :is(.ask-go) { width: 44px; height: 44px; }
+  :is(.tcard .tbody, .prio, .chip-toggle) { min-height: 44px; }
+  /* habit dots: each button is a cell that shares the row (up to 44px wide, 44px tall), so many habits never overflow;
+     the button's own colour paints only the dot in its middle (clipped to text: it has none).
+     For all 44px to take the tap:
+     - the row is placed, so it lies on top of the carousel it follows (the cell's top 16.5px are over the carousel's last rows);
+     - 7px more under the dots, so the cell ends inside the card (3.5 + 9 + the card's 10px = 22.5px under the dot's middle; it
+       was 15.5px). The card clips at its edge, and a cell that stuck out let the card scroll 7px inside when a dot took focus;
+     - the cell is square: a round one gives its corners away. */
+  .hcx-dots { position: relative; gap: 0; padding-bottom: 9px; }
+  .hcx-dot { flex: 1 1 0; max-width: 44px; min-width: 0; height: 44px; margin: -18.5px 0; border-radius: 0; display: grid; place-items: center;
+    -webkit-background-clip: text !important; background-clip: text !important; }   /* !important: .on / .ok / .part reset it with the background shorthand */
+  .hcx-dot::before { content: ''; width: 7px; height: 7px; border-radius: 999px; background: inherit;
+    -webkit-background-clip: border-box; background-clip: border-box; transition: width 420ms var(--spring); }
+  .hcx-dot.on::before { width: 20px; }
+  /* with a keyboard (an iPad's): the focus ring goes round the dot, as on a computer, not round the 44px cell */
+  .hcx-dot:focus-visible { outline: none; }
+  .hcx-dot:focus-visible::before { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+}
