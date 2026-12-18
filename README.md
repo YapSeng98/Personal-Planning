@@ -12,29 +12,41 @@ running history of what shipped.
 
 ## What it does
 
-- **Today** — a sunrise gradient hero with an AI-drafted daily briefing (rule-
-  based fallback if AI isn't configured), reminders banner, tappable habit
-  rings with streaks, time-blocked tasks (drag to reorder), a week-momentum
-  sparkline, and a year-goal ring.
+- **Today** — a hero with the clock and an AI-drafted daily briefing (rule-
+  based fallback if AI isn't configured), reminders banner, habits you swipe
+  beside your year goals, time-blocked tasks (drag to reorder, schedule
+  colours), and **Ask Planner**, a command bar that understands plain words
+  (with AI on, it knows your whole planner). ▶ on a task opens **Focus mode**,
+  a full-screen timer. A YouTube card can mirror the video you're watching
+  (needs the optional Chrome extension, below).
 - **Plan** — the current week day by day (drag tasks between days/columns),
   plus a month calendar view.
 - **Board** — Jira-style project board (To Do / In Progress / Done columns,
   drag-and-drop) with a projects overview strip and per-project stats.
-- **Goals** — the full Vision→Week hierarchy; each goal's progress bar
+- **Goals** — the full Vision→Week hierarchy, with four number cards, vision
+  cards, tidy goal tiles and a **Map** of what rolls up into what. Progress
   **rolls up automatically** (completing a task moves its week goal, which
-  averages up to month → quarter → year).
+  averages up to month → quarter → year), or you set a goal's progress yourself.
 - **Habits** — daily/weekly targets with streaks; a per-habit detail page
   with full history, a calendar heatmap, and an AI insight.
 - **Reviews** — daily / weekly / monthly / yearly, pre-filled with your stats
   so you reflect instead of re-typing; mood + energy, AI-drafted summaries.
 - **Sketches** — freehand drawing or typed notes, organized into folders.
+  Anything in a note that could run as code is removed before it is shown.
 - **Analytics** — task completion, habit consistency, mood/energy trend, and
   stat tiles, all from data you already log.
 - **Search** — Cmd/Ctrl+K, searches tasks, goals, and sketches.
-- **Recurring tasks** — daily/weekly/monthly, one row per occurrence, full
-  history kept.
-- **Settings** — theme, background, language (EN/中文), AI proxy URL, change
-  password, sync status.
+- **Recurring tasks** — daily, weekly, monthly, every weekday and custom
+  repeats, one row per occurrence, full history kept.
+- **Reminders** — also while the app is closed (web push).
+- **Quick apps** — Daily Brief, the Knowledge Base, BizTrack and Trading Hub
+  open in a resizable pop-up window; tasks taken in the Daily Brief land in the
+  Planner. The rules for linked apps are in `docs/linking-contract.md`.
+- **Settings** — looks and backgrounds (Nebula is the default), language
+  (EN/中文), quick apps, AI proxy URL and a connection test, YouTube tabs on
+  Today (with the extension download), change password, sync status,
+  **Backup** (download everything in one file, restore from a backup) and
+  **Recently deleted**.
 
 Everything works **offline** (writes queue locally in IndexedDB via Dexie)
 and **syncs** to Supabase when online — same account across devices,
@@ -46,7 +58,9 @@ last-write-wins on conflict.
 |---|---|
 | `frontend/` | React + TypeScript PWA (Vite). UI reads/writes IndexedDB (Dexie); an outbox sync engine pushes/pulls to Supabase. |
 | `supabase/schema.sql` | Full Postgres schema — tables, RLS policies, and the `sync_push`/`sync_pull`/`recalc_goal` functions the frontend calls. Paste-and-run in the Supabase SQL Editor (idempotent). |
-| `ai-proxy/` | Optional Cloudflare Worker proxying AI calls (briefings, review drafts, habit insights) — the frontend works fine without it, just without those features. |
+| `ai-proxy/` | Optional Cloudflare Worker proxying AI calls (briefings, review drafts, habit insights, Ask Planner). Version 2 answers only the owner's signed-in account (its `README.md` has the deploy steps); the frontend works fine without it, just without those features. |
+| `extension/` | Optional Chrome extension ("Planner Now Playing") that shows the YouTube video you're watching on Today. Load it unpacked from a folder that stays put. |
+| `docs/` | `design-guide.md` (the look, direction B) and `linking-contract.md` (how other apps add tasks to the Planner). |
 | `deploy/` | `publish.sh` — build + publish to GitHub Pages. |
 | `servicenow/` | Legacy — the original backend, replaced by Supabase in September 2026. Kept for history only, not live. |
 
@@ -99,6 +113,20 @@ gh-pages branch) — the script builds, copies `frontend/dist/` to the repo
 root, commits, and pushes. This only publishes the frontend; a Supabase
 schema change is a separate step (see above).
 
+## Tests
+
+```bash
+cd frontend
+npm run build        # type check and build
+npm run lint         # oxlint
+npm run test:sql     # supabase/schema.sql against a local Postgres: RLS, sync, the SQL bundle
+npm run test:push    # the reminder push path
+node ../ai-proxy/test.mjs   # the AI Worker
+```
+
 ## Status
 
-Actively developed. See `CHANGELOG.md` for what's shipped recently.
+Actively developed. See `CHANGELOG.md` for what has shipped (newest:
+2026-12-06). A database update (`supabase/schema.sql`, version 1: database
+version check, task source, AI memory) is merged and waits for the owner to
+run it; until then the app holds those fields back.
