@@ -399,7 +399,9 @@
 .today-grid .hero-card .ask-chips button { font-size: 0.8rem; padding: 0.38rem 0.8rem; }
 @media (max-width: 639px) {
   .today-grid .hero-card { padding: 1rem 1.05rem !important; column-gap: 0.8rem; }
-  .today-grid .hero-card > .hero-hi { font-size: 1.45rem !important; white-space: nowrap; }
+  /* the greeting wraps beside the clock, never runs under it (QA S-3: a
+     9-letter name at 360–390px) */
+  .today-grid .hero-card > .hero-hi { min-width: 0; font-size: 1.45rem !important; overflow-wrap: anywhere; text-wrap: balance; }
   .today-grid .hero-card > .hero-hi .hero-hi-ic { width: 18px; height: 18px; }
   .today-grid .hero-card .hc-time { font-size: 2.05rem !important; }
   .today-grid .hero-card .hc-viz { height: 1.1rem; }

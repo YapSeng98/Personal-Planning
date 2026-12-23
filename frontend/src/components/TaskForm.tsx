@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { db, uuid, todayStr, addDays, writeAndQueue, patchAndQueue, editTaskList, stopRepeatingFrom, skipDay, endSeries, rollUpGoal, nextCompletedAt, type Task, type Goal, type Project, type TaskState, type GoalType } from '../db/db'
+import { db, uuid, todayStr, addDays, writeAndQueue, patchAndQueue, editTaskList, stopRepeatingFrom, skipDay, endSeries, rollUpGoal, rollRecurringTasks, nextCompletedAt, type Task, type Goal, type Project, type TaskState, type GoalType } from '../db/db'
 import { patchFrom } from '../sync/fields'
 import { syncNow } from '../sync/engine'
 import Select from './Select'
@@ -245,6 +245,9 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
       if (task?.goalId && task.goalId !== goalNow) await rollUpGoal(task.goalId)
       if (goalNow) await rollUpGoal(goalNow)
       syncNow()
+      // a repeat that started on an earlier day: today's day now, not after
+      // the next launch or return to the app (QA S-2)
+      if (saved?.recurrence) rollRecurringTasks({ fresh: true }).then(() => syncNow()).catch(() => {})
       onClose()
     } finally {
       // Only matters if save() threw before reaching onClose() (which

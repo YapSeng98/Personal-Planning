@@ -5,7 +5,7 @@
 // a note's or review's stored files, which stay until then so a restored
 // note comes back whole.
 import type { Table } from 'dexie'
-import { db, patchAndQueue, rollUpGoal, todayStr, BIN_MS, type Task, type Goal, type Habit, type Project, type DrawingNote, type SketchFolder, type Review, type NoteAttachment } from '../db/db'
+import { db, patchAndQueue, rollUpGoal, repeatDayKey, todayStr, BIN_MS, type Task, type Goal, type Habit, type Project, type DrawingNote, type SketchFolder, type Review, type NoteAttachment } from '../db/db'
 import type { SyncTable } from '../sync/fields'
 import { syncNow, onSyncState } from '../sync/engine'
 import { deleteStoredFiles } from './files'
@@ -39,13 +39,18 @@ export async function binItems(): Promise<BinItem[]> {
     recent<Project>(db.projects, cutoff), recent<DrawingNote>(db.drawings, cutoff),
     recent<SketchFolder>(db.folders, cutoff), recent<Review>(db.reviews, cutoff),
   ])
-  // a task with a live twin (same title, day and time) was a duplicate the
-  // app removed (dedupeRecurringOccurrences) — bringing it back would only
-  // see it removed again
-  const twin = (t: Task) => `${t.title}|${t.due}|${t.timeBlockStart?.slice(11, 16) ?? ''}`
-  const live = tasks.length ? new Set((await db.tasks.filter((t) => !t.deleted && !!t.due).toArray()).map(twin)) : new Set<string>()
+  // Left out: only a repeat's day that is an exact copy of a live day of the
+  // same repeat — a duplicate the app removed (dedupeRecurringOccurrences,
+  // same repeatDayKey); bringing it back would only see it removed again.
+  // Every other deleted task shows. Until 2026-12-23 the clean-up also
+  // removed one-off tasks, copies and Daily Brief items that shared a title,
+  // day and time with another task, and this list hid them (QA M-A): they
+  // show now, so they can be restored.
+  const copied = tasks.some((t) => t.seriesId)
+    ? new Set((await db.tasks.filter((t) => !t.deleted && !!t.seriesId && !!t.due).toArray()).map(repeatDayKey))
+    : new Set<string | null>()
   const items: BinItem[] = [
-    ...tasks.filter((x) => !live.has(twin(x))).map((x) => ({ kind: 'task' as const, id: x.id, title: x.title, detail: x.due, deletedAt: x.updatedAt, files: 0 })),
+    ...tasks.filter((x) => { const k = repeatDayKey(x); return !k || !copied.has(k) }).map((x) => ({ kind: 'task' as const, id: x.id, title: x.title, detail: x.due, deletedAt: x.updatedAt, files: 0 })),
     ...goals.map((x) => ({ kind: 'goal' as const, id: x.id, title: x.title, detail: x.type, deletedAt: x.updatedAt, files: 0 })),
     ...habits.map((x) => ({ kind: 'habit' as const, id: x.id, title: x.name, emoji: x.emoji, deletedAt: x.updatedAt, files: 0 })),
     ...projects.map((x) => ({ kind: 'project' as const, id: x.id, title: x.title, deletedAt: x.updatedAt, files: 0 })),
@@ -56,14 +61,18 @@ export async function binItems(): Promise<BinItem[]> {
   return items.sort((a, b) => b.deletedAt - a.deletedAt)
 }
 
-/** Put it back where it was. A skipped day of a repeat comes back as an open
-    task; a note or folder whose folder is gone too comes back at the top. */
+/** Put it back where it was. A task the app removed comes back as a task to
+    do (done, if this device saw it done): deleted + cancelled is what a
+    skipped day of a repeat and the old duplicate clean-up wrote, and a task
+    left cancelled stays hidden from Plan and Today's list — so a cancelled
+    task that was then deleted by hand comes back to do, too. A note or
+    folder whose folder is gone too comes back at the top. */
 export async function restoreItem(item: Pick<BinItem, 'kind' | 'id'>): Promise<void> {
   const { id } = item
   const live = async (folderId?: string) => { const f = folderId ? await db.folders.get(folderId) : undefined; return !!f && !f.deleted }
   switch (item.kind) {
     case 'task': {
-      const t = await patchAndQueue(db.tasks, 'task', id, (cur): Partial<Task> => ({ deleted: 0, ...(cur.seriesId && cur.state === 'cancelled' ? { state: 'open' as const } : {}) }))
+      const t = await patchAndQueue(db.tasks, 'task', id, (cur): Partial<Task> => ({ deleted: 0, ...(cur.state === 'cancelled' ? { state: cur.completedAt ? 'done' as const : 'open' as const } : {}) }))
       if (t?.goalId) await rollUpGoal(t.goalId)
       break
     }

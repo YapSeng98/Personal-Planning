@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { SYNC_FIELDS, diffRecord, applyAttachmentOps, filledFields, type SyncTable } from '../sync/fields'
-import { freshChecklist, type CheckItem, type FocusEntry } from '../lib/items'
+import { freshChecklist, live, type CheckItem, type FocusEntry } from '../lib/items'
 import { isLegacy, parseRule, nextAfter, occursOn } from '../lib/repeat'
 
 // The device's own copy of the planner (IndexedDB via Dexie): every screen
@@ -398,7 +398,40 @@ export const CHANGED = 'planner:changed'
 export const TASKS_PULLED = 'planner:tasks-pulled'
 /** Open a project on the Board (search's project results) — also when the Board is already open. */
 export const OPEN_PROJECT = 'planner:open-project'
-export const notifyChange = () => window.dispatchEvent(new CustomEvent(CHANGED))
+export const notifyChange = () => {
+  window.dispatchEvent(new CustomEvent(CHANGED))
+  relayChange()
+}
+
+// Other tabs of the app on this device share its database but not its window
+// events: without a relay, a task added in one tab stayed missing from the
+// other until a reload (QA S-1, 2026-12-23). Each change is passed on — at
+// most once per turn of the event loop, a burst (a drag saving each task's
+// order) as one — through a BroadcastChannel, or a localStorage key's
+// `storage` event where there's no BroadcastChannel (Safari before 15.4).
+// The other tab only reloads what it shows (CHANGED, never relayed back);
+// its sync engine doesn't listen to CHANGED, so it never pushes this tab's
+// queue twice. Sent after the write has committed (notifyChange's callers).
+const RELAY = 'planner:changed'
+const relay = typeof window !== 'undefined' && typeof BroadcastChannel === 'function' ? new BroadcastChannel(RELAY) : null
+let relayQueued = false
+function relayChange() {
+  if (relayQueued) return
+  relayQueued = true
+  setTimeout(() => {
+    relayQueued = false
+    try {
+      if (relay) relay.postMessage(1)
+      else localStorage.setItem(RELAY, `${Date.now()} ${Math.random()}`)
+    } catch {
+      // storage blocked or full: the other tab catches up on its next load
+    }
+  }, 0)
+}
+if (relay) relay.onmessage = () => window.dispatchEvent(new CustomEvent(CHANGED))
+else if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => { if (e.key === RELAY) window.dispatchEvent(new CustomEvent(CHANGED)) })
+}
 
 /** Run `fn` whenever local data changes (CHANGED) — one run at a time.
     Changes that land while it runs make it run once more afterwards, so a
@@ -691,37 +724,56 @@ export function isProjectedOccurrence(latest: Task, candidateDate: string): bool
   return latestD.getDate() === candD.getDate() // monthly: same day-of-month
 }
 
-/** Collapses accidental duplicate tasks — same title, same due date — down
-    to one. Deliberately NOT scoped to recurring tasks (no `seriesId`
-    requirement): a plain task created twice by a mis-click on any "+ add
-    task" button looks identical to a recurring-series duplicate from the
-    user's side, and if this only matched rows that already have a
-    `seriesId`, a plain duplicate would never be caught at all — it has no
-    seriesId to match on, so it would sit there forever. Runs every time
-    rollRecurringTasks does (cheap at personal-app scale), repairing damage
-    from before overlapping-call/multi-click guards existed. Keeps whichever
-    row is done, else the oldest — tombstones the rest. */
+/** When two rows are the same day of the same repeat, made twice (two
+    devices or two overlapping rolls before days had derived ids, an old
+    version): same series, same day, same start time, and nothing on either
+    that the owner changed — title, notes, end time, priority, goal, project,
+    estimate, time spent, top task, reminder, steps (and their ticks), timer
+    sessions. Done or not doesn't count (the clean-up keeps a tick). Anything
+    else is the owner's own and is never removed: tasks that don't repeat
+    (one-offs, copies, Daily Brief items — QA M-A, 2026-12-23: the clean-up
+    used to match every task by title, day and time, and deleted the second
+    "Call the bank" for good), another repeat with the same title, or a day
+    of this repeat moved here and changed. null: not a repeat's day. Recently
+    deleted (lib/bin.ts) uses the same key to leave out what this removed. */
+export function repeatDayKey(t: Task): string | null {
+  if (!t.seriesId || !t.due) return null
+  const hm = (iso?: string) => iso?.slice(11, 16) ?? ''
+  return JSON.stringify([
+    t.seriesId, t.due, hm(t.timeBlockStart), hm(t.timeBlockEnd), t.title, t.notes ?? '', t.priority,
+    t.goalId ?? '', t.projectId ?? '', t.estimatedHours ?? null, t.actualHours ?? null, !!t.isMit,
+    t.reminderDaysBefore ?? null, live(t.checklist).map((s) => [s.text, !!s.done]),
+    live(t.focusLog).map((f) => [f.d, f.m]),
+  ])
+}
+
+/** Collapses a repeat's day made twice (repeatDayKey) down to one. Runs
+    every time rollRecurringTasks does, repairing what older versions made.
+    Every device keeps the same row — the day's own derived id (uuidFrom,
+    what the roll makes today), else the lowest id — so two devices never
+    each remove a different copy and lose both; a tick on a removed copy
+    moves to the one kept. The rest are tombstoned as skips: which copy of a
+    repeat carries on is decided by dedupeRecurringSeries, not here. */
 async function dedupeRecurringOccurrences(): Promise<number> {
-  const all = await db.tasks.filter((t) => !t.deleted && !!t.due).toArray()
   const byKey = new Map<string, Task[]>()
-  for (const t of all) {
-    // the start time too: the same task twice a day (morning and evening
-    // chart review) is meant, not a mis-click
-    const key = `${t.title}|${t.due}|${t.timeBlockStart?.slice(11, 16) ?? ''}`
-    const arr = byKey.get(key) ?? []
-    arr.push(t)
-    byKey.set(key, arr)
+  for (const t of await db.tasks.filter((x) => !x.deleted && !!x.seriesId && !!x.due).toArray()) {
+    const key = repeatDayKey(t)!
+    byKey.set(key, [...(byKey.get(key) ?? []), t])
   }
   let removed = 0
   for (const rows of byKey.values()) {
     if (rows.length <= 1) continue
-    rows.sort((a, b) => (a.state === 'done' ? -1 : 1) - (b.state === 'done' ? -1 : 1) || a.updatedAt - b.updatedAt)
-    for (const dupe of rows.slice(1)) {
-      // removed as a skip: which copy of a repeat carries on is decided by
-      // dedupeRecurringSeries, the same way on every device — not by which
-      // row happened to be removed here
+    const own = await uuidFrom(`${rows[0].seriesId}:${rows[0].due}`)
+    const keep = rows.find((r) => r.id === own) ?? rows.reduce((a, b) => (a.id < b.id ? a : b))
+    const done = rows.find((r) => r.state === 'done')
+    for (const dupe of rows) {
+      if (dupe === keep) continue
       await patchAndQueue(db.tasks, 'task', dupe.id, SKIP)
       removed++
+    }
+    if (done && keep.state !== 'done') {
+      await patchAndQueue(db.tasks, 'task', keep.id, (cur): Partial<Task> | undefined =>
+        (cur.deleted || cur.state === 'done' ? undefined : { state: 'done', completedAt: done.completedAt ?? Date.now() }))
     }
   }
   return removed
@@ -783,9 +835,17 @@ async function endDeletedSeries(): Promise<void> {
     could otherwise both read "no occurrence for today yet" before either
     had written one, and both create it — the exact bug dedupeRecurringOccurrences
     exists to clean up. A second call while one is already running just waits
-    for it instead of racing it. */
+    for it instead of racing it — or, with `fresh` (a repeat just saved, which
+    the running one may have read past), runs once more after it. */
 let rollInFlight: Promise<number> | null = null
-function rollRecurringTasksLocked(): Promise<number> {
+let rollAgain: Promise<number> | null = null
+function rollRecurringTasksLocked(fresh = false): Promise<number> {
+  if (rollInFlight && fresh) {
+    return (rollAgain ??= rollInFlight.catch(() => 0).then(() => {
+      rollAgain = null
+      return rollRecurringTasksLocked()
+    }))
+  }
   if (rollInFlight) return rollInFlight
   rollInFlight = (async () => {
     const removed = await dedupeRecurringOccurrences()
@@ -799,8 +859,11 @@ function rollRecurringTasksLocked(): Promise<number> {
   return rollInFlight
 }
 
-export async function rollRecurringTasks(): Promise<void> {
-  await rollRecurringTasksLocked()
+/** `fresh`: a repeat was just saved (TaskForm) — make its day for today now,
+    even if a roll is already under way: one started in the past shows on
+    Today at once, not on the next launch (QA S-2, 2026-12-23). */
+export async function rollRecurringTasks(opts: { fresh?: boolean } = {}): Promise<void> {
+  await rollRecurringTasksLocked(opts.fresh)
 }
 
 /** Manual, user-triggered version of the same cleanup+catch-up the app runs

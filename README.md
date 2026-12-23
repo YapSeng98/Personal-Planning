@@ -35,7 +35,8 @@ running history of what shipped.
   Anything in a note that could run as code is removed before it is shown.
 - **Analytics** — task completion, habit consistency, mood/energy trend, and
   stat tiles, all from data you already log.
-- **Search** — Cmd/Ctrl+K, searches tasks, goals, and sketches.
+- **Search** — Cmd/Ctrl+K, searches tasks, goals, habits, sketches, folders
+  and projects.
 - **Recurring tasks** — daily, weekly, monthly, every weekday and custom
   repeats, one row per occurrence, full history kept.
 - **Reminders** — also while the app is closed (web push).
@@ -48,9 +49,13 @@ running history of what shipped.
   **Backup** (download everything in one file, restore from a backup) and
   **Recently deleted**.
 
-Everything works **offline** (writes queue locally in IndexedDB via Dexie)
-and **syncs** to Supabase when online — same account across devices,
-last-write-wins on conflict.
+Once it has loaded on a device, the app works **offline** (writes queue
+locally in IndexedDB via Dexie) and **syncs** to Supabase when online — same
+account across devices. Two devices editing the same item are merged field
+by field: each field keeps its latest edit, and a task's steps and timer
+sessions merge item by item. Known gap (2026-12-23): opening the Money
+Tracker on the same site can clear the Planner's offline copy on that
+device (a fix is planned in the Money Tracker).
 
 ## Layout
 
@@ -127,6 +132,6 @@ node ../ai-proxy/test.mjs   # the AI Worker
 ## Status
 
 Actively developed. See `CHANGELOG.md` for what has shipped (newest:
-2026-12-06). A database update (`supabase/schema.sql`, version 1: database
-version check, task source, AI memory) is merged and waits for the owner to
-run it; until then the app holds those fields back.
+2026-12-23). The database update (`supabase/schema.sql`, version 1: database
+version check, task source, AI memory) ran on the live database on
+2026-12-21.

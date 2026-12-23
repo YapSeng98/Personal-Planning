@@ -6,6 +6,19 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-12-23
+
+- **Hotfix: tasks with the same title are no longer deleted.** A second task
+  with the same title on the same day (two one-offs, a Copy → Today, two Daily
+  Brief items) was silently removed by the duplicate clean-up and hidden from
+  Recently deleted. Now only an exact second copy of one repeat's day is
+  cleaned up, and every device keeps the same copy. Tasks the old clean-up
+  removed in the last 30 days now show in Recently deleted, so they can be
+  restored. Open the Planner once on every device before restoring.
+- A repeat that starts in the past shows today's copy as soon as you save it.
+- Two open tabs update each other within a moment.
+- On phones the greeting wraps instead of running under the clock.
+
 ## 2026-12-06
 
 - **Safer notes and goals, plus small fixes.** A note can no longer run
