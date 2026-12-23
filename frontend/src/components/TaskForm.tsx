@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { db, uuid, todayStr, addDays, writeAndQueue, patchAndQueue, editTaskList, stopRepeatingFrom, skipDay, endSeries, rollUpGoal, rollRecurringTasks, nextCompletedAt, type Task, type Goal, type Project, type TaskState, type GoalType } from '../db/db'
+import { db, uuid, todayStr, addDays, writeAndQueue, patchAndQueue, editTaskList, stopRepeatingFrom, skipDay, endSeries, rollUpGoal, nextCompletedAt, type Task, type Goal, type Project, type TaskState, type GoalType } from '../db/db'
 import { patchFrom } from '../sync/fields'
 import { syncNow } from '../sync/engine'
 import Select from './Select'
@@ -9,7 +9,8 @@ import { useLang } from '../lib/i18n'
 import { useEscape } from '../lib/escape'
 import { hm } from '../lib/timer'
 import { live, spentHours, clearFocus, type CheckItem } from '../lib/items'
-import { parseExtras, fromDailyBrief, DAILY_BRIEF_URL } from '../lib/tasks'
+import { parseExtras, fromDailyBrief, DAILY_BRIEF_URL, rollAfterSave } from '../lib/tasks'
+import { knowledgeItemUrl } from '../lib/knowledge'
 import { openAppFromClick } from '../lib/appWindow'
 import { aiEnabled, askAIJson, AI_FORMAT_ERROR } from '../lib/ai'
 import { showToast } from '../lib/toast'
@@ -57,6 +58,8 @@ const GOAL_LEVELS: GoalType[] = ['vision', 'year', 'quarter', 'month', 'week']
 /** `preset` fills a new task's goal (Goals → "+ Next step"). */
 export default function TaskForm({ task, preset, onClose }: { task: Task | null; preset?: { goalId?: string }; onClose: () => void }) {
   const editing = task !== null
+  // a task Knowledge made: the way back to its item there (lib/knowledge.ts)
+  const kbUrl = task ? knowledgeItemUrl(task) : null
   const [title, setTitle] = useState(task?.title ?? '')
   // Brain dump: the text the checklist sheet is drafting tasks from
   const [dump, setDump] = useState<string | null>(null)
@@ -245,9 +248,10 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
       if (task?.goalId && task.goalId !== goalNow) await rollUpGoal(task.goalId)
       if (goalNow) await rollUpGoal(goalNow)
       syncNow()
-      // a repeat that started on an earlier day: today's day now, not after
-      // the next launch or return to the app (QA S-2)
-      if (saved?.recurrence) rollRecurringTasks({ fresh: true }).then(() => syncNow()).catch(() => {})
+      // a repeat that started on an earlier day: today's day as soon as the
+      // sync above has brought other devices' changes, not after the next
+      // launch or return to the app (QA S-2, code review S3)
+      if (saved?.recurrence) rollAfterSave().catch(() => {})
       onClose()
     } finally {
       // Only matters if save() threw before reaching onClose() (which
@@ -513,6 +517,11 @@ export default function TaskForm({ task, preset, onClose }: { task: Task | null;
               {task && fromDailyBrief(task) && (
                 <a className="brief-link" href={DAILY_BRIEF_URL} target="_blank" rel="noopener noreferrer" onClick={(e) => openAppFromClick(e, { url: DAILY_BRIEF_URL, title: t('today.briefLink'), icon: '📋', color: 'var(--accent)' })}>
                   <Icon name="clipboard" size={13} strokeWidth={2.1} className="ic-in" /> {t('brief.open')} <Icon name="external" size={12} strokeWidth={2.1} className="ic-in" />
+                </a>
+              )}
+              {kbUrl && (
+                <a className="brief-link kb-link" href={kbUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => openAppFromClick(e, { url: kbUrl, title: t('kb.badge'), icon: '📖', color: 'var(--accent)' })}>
+                  <Icon name="book" size={13} strokeWidth={2.1} className="ic-in" /> {t('kb.open')} <Icon name="external" size={12} strokeWidth={2.1} className="ic-in" />
                 </a>
               )}
             </div>

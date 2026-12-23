@@ -48,6 +48,14 @@ export interface Task {
   checklist?: CheckItem[]
   /** Focus-timer sessions, per day (lib/timer.ts) — for time-per-day stats. */
   focusLog?: FocusEntry[]
+  /** Which app made the task ('daily-brief', 'kb' = Knowledge, 'biztrack';
+      unset = made here) and that app's own id for it — docs/linking-contract.md.
+      Set by that app through sync_push; never copied (a copy is the owner's
+      own), nor onto a repeat's new or skipped days (rollRecurringTasks,
+      skipOccurrence; versions before 2026-12-24 did, so old days may carry
+      them — kbCounts counts a part once). */
+  source?: string
+  sourceRef?: string
   /** When this task last entered state 'done' (cleared if it leaves 'done'
       again). Local-only — not in sync/engine.ts's SYNC_FIELDS, since there's
       no matching ServiceNow column — so it's a per-device approximation of
@@ -540,34 +548,39 @@ export async function patchAndQueue<T extends SyncRecord>(
   patchOrFn: Partial<Omit<T, 'attachments'>> | ((cur: T) => Partial<Omit<T, 'attachments'>> | undefined),
   att?: AttachmentOps,
 ): Promise<T | undefined> {
-  let saved: T | undefined
-  let changed = false
+  let r: { saved?: T; changed: boolean } = { changed: false }
   await db.transaction('rw', table, db.outbox, async () => {
-    const cur = await table.get(id)
-    if (!cur) return
-    const patch = typeof patchOrFn === 'function' ? patchOrFn(cur) : patchOrFn
-    if (!patch) {
-      saved = cur
-      return
-    }
-    const next = { ...cur, ...patch } as T
-    if (att) next.attachments = applyAttachmentOps(cur.attachments ?? [], att.up ?? [], att.rm ?? [])
-    const d = diffRecord(tableName, cur, next)
-    const synced = new Set(SYNC_FIELDS[tableName])
-    const localOnly = Object.keys(patch).some((k) => !synced.has(k) && k !== 'updatedAt' &&
-      JSON.stringify((cur as Record<string, unknown>)[k]) !== JSON.stringify((patch as Record<string, unknown>)[k]))
-    if (!d.fields.length && !localOnly) {
-      saved = cur
-      return
-    }
-    next.updatedAt = Date.now()
-    await table.put(next)
-    if (d.fields.length) await db.outbox.add({ table: tableName, recordId: id, editedAt: next.updatedAt, ...d })
-    saved = next
-    changed = true
+    r = await patchInTx(table, tableName, id, patchOrFn, att)
   })
-  if (changed) notifyChange()
-  return saved
+  if (r.changed) notifyChange()
+  return r.saved
+}
+
+/** patchAndQueue's work, inside a transaction the caller already holds (on
+    `table` and db.outbox) — so several records change in one write, all or
+    nothing. The caller sends notifyChange() once it has committed. */
+async function patchInTx<T extends SyncRecord>(
+  table: Table<T, string>,
+  tableName: SyncTable,
+  id: string,
+  patchOrFn: Partial<Omit<T, 'attachments'>> | ((cur: T) => Partial<Omit<T, 'attachments'>> | undefined),
+  att?: AttachmentOps,
+): Promise<{ saved?: T; changed: boolean }> {
+  const cur = await table.get(id)
+  if (!cur) return { changed: false }
+  const patch = typeof patchOrFn === 'function' ? patchOrFn(cur) : patchOrFn
+  if (!patch) return { saved: cur, changed: false }
+  const next = { ...cur, ...patch } as T
+  if (att) next.attachments = applyAttachmentOps(cur.attachments ?? [], att.up ?? [], att.rm ?? [])
+  const d = diffRecord(tableName, cur, next)
+  const synced = new Set(SYNC_FIELDS[tableName])
+  const localOnly = Object.keys(patch).some((k) => !synced.has(k) && k !== 'updatedAt' &&
+    JSON.stringify((cur as Record<string, unknown>)[k]) !== JSON.stringify((patch as Record<string, unknown>)[k]))
+  if (!d.fields.length && !localOnly) return { saved: cur, changed: false }
+  next.updatedAt = Date.now()
+  await table.put(next)
+  if (d.fields.length) await db.outbox.add({ table: tableName, recordId: id, editedAt: next.updatedAt, ...d })
+  return { saved: next, changed: true }
 }
 
 /** Change a task's checklist or focus sessions, starting from the list as
@@ -686,6 +699,8 @@ export async function skipOccurrence(latest: Task, day: string): Promise<void> {
     timeBlockStart: time(latest.timeBlockStart), timeBlockEnd: time(latest.timeBlockEnd),
     actualHours: undefined, focusLog: undefined, checklist: undefined,
     completedAt: undefined, sortOrder: undefined, ...SKIP, updatedAt: Date.now(),
+    // the day is the owner's, not the app's that made the first one (Task.source)
+    source: undefined, sourceRef: undefined,
   })
 }
 
@@ -726,22 +741,26 @@ export function isProjectedOccurrence(latest: Task, candidateDate: string): bool
 
 /** When two rows are the same day of the same repeat, made twice (two
     devices or two overlapping rolls before days had derived ids, an old
-    version): same series, same day, same start time, and nothing on either
-    that the owner changed — title, notes, end time, priority, goal, project,
-    estimate, time spent, top task, reminder, steps (and their ticks), timer
-    sessions. Done or not doesn't count (the clean-up keeps a tick). Anything
-    else is the owner's own and is never removed: tasks that don't repeat
-    (one-offs, copies, Daily Brief items — QA M-A, 2026-12-23: the clean-up
-    used to match every task by title, day and time, and deleted the second
-    "Call the bank" for good), another repeat with the same title, or a day
-    of this repeat moved here and changed. null: not a repeat's day. Recently
-    deleted (lib/bin.ts) uses the same key to leave out what this removed. */
-export function repeatDayKey(t: Task): string | null {
+    version): same series, same day, same repeat rule, same start time, and
+    nothing on either that the owner changed — title, notes, end time,
+    priority, goal, project, estimate, time spent, top task, reminder, steps
+    (and their ticks), timer sessions, in progress or cancelled. Done or not
+    doesn't count (the clean-up keeps a tick). Anything else is the owner's
+    own and is never removed: tasks that don't repeat (one-offs, copies,
+    Daily Brief and Knowledge items — QA M-A, 2026-12-23: the clean-up used
+    to match every task by title, day and time, and deleted the second "Call
+    the bank" for good), another repeat with the same title, or a day of this
+    repeat moved here and changed. null: not a repeat's day.
+    `withState: false` is for Recently deleted (lib/bin.ts), which leaves out
+    what this removed: a removed copy is stored deleted + cancelled, so the
+    state it had is gone; everything else must still match. */
+export function repeatDayKey(t: Task, withState = true): string | null {
   if (!t.seriesId || !t.due) return null
   const hm = (iso?: string) => iso?.slice(11, 16) ?? ''
+  const state = !withState || t.state === 'open' || t.state === 'done' ? '' : t.state
   return JSON.stringify([
-    t.seriesId, t.due, hm(t.timeBlockStart), hm(t.timeBlockEnd), t.title, t.notes ?? '', t.priority,
-    t.goalId ?? '', t.projectId ?? '', t.estimatedHours ?? null, t.actualHours ?? null, !!t.isMit,
+    t.seriesId, t.due, t.recurrence ?? '', state, hm(t.timeBlockStart), hm(t.timeBlockEnd), t.title, t.notes ?? '',
+    t.priority, t.goalId ?? '', t.projectId ?? '', t.estimatedHours ?? null, t.actualHours ?? null, !!t.isMit,
     t.reminderDaysBefore ?? null, live(t.checklist).map((s) => [s.text, !!s.done]),
     live(t.focusLog).map((f) => [f.d, f.m]),
   ])
@@ -751,9 +770,9 @@ export function repeatDayKey(t: Task): string | null {
     every time rollRecurringTasks does, repairing what older versions made.
     Every device keeps the same row — the day's own derived id (uuidFrom,
     what the roll makes today), else the lowest id — so two devices never
-    each remove a different copy and lose both; a tick on a removed copy
-    moves to the one kept. The rest are tombstoned as skips: which copy of a
-    repeat carries on is decided by dedupeRecurringSeries, not here. */
+    each remove a different copy and lose both. The rest are tombstoned as
+    skips: which copy of a repeat carries on is decided by
+    dedupeRecurringSeries, not here. */
 async function dedupeRecurringOccurrences(): Promise<number> {
   const byKey = new Map<string, Task[]>()
   for (const t of await db.tasks.filter((x) => !x.deleted && !!x.seriesId && !!x.due).toArray()) {
@@ -761,31 +780,48 @@ async function dedupeRecurringOccurrences(): Promise<number> {
     byKey.set(key, [...(byKey.get(key) ?? []), t])
   }
   let removed = 0
-  for (const rows of byKey.values()) {
+  for (const [key, rows] of byKey) {
     if (rows.length <= 1) continue
     const own = await uuidFrom(`${rows[0].seriesId}:${rows[0].due}`)
     const keep = rows.find((r) => r.id === own) ?? rows.reduce((a, b) => (a.id < b.id ? a : b))
-    const done = rows.find((r) => r.state === 'done')
-    for (const dupe of rows) {
-      if (dupe === keep) continue
-      await patchAndQueue(db.tasks, 'task', dupe.id, SKIP)
-      removed++
-    }
-    if (done && keep.state !== 'done') {
-      await patchAndQueue(db.tasks, 'task', keep.id, (cur): Partial<Task> | undefined =>
-        (cur.deleted || cur.state === 'done' ? undefined : { state: 'done', completedAt: done.completedAt ?? Date.now() }))
-    }
+    removed += await collapseRepeatDay(key, keep.id, rows.filter((r) => r !== keep).map((r) => r.id))
   }
   return removed
 }
 
+/** One write, all or nothing (code review S1/S2, 2026-12-23): every row is
+    read again as stored now — a sync or another tab may have changed one
+    since the scan — and nothing happens unless the kept row is still live
+    and the same (its key); a copy is removed only if it still is the same
+    too. A tick on a copy moves to the kept row first, in the same write, so
+    closing the app midway can't lose it. Returns how many copies went. */
+async function collapseRepeatDay(key: string, keepId: string, copyIds: string[]): Promise<number> {
+  let removed = 0
+  await db.transaction('rw', db.tasks, db.outbox, async () => {
+    removed = 0
+    const keep = await db.tasks.get(keepId)
+    if (!keep || keep.deleted || repeatDayKey(keep) !== key) return
+    const copies = (await db.tasks.bulkGet(copyIds)).filter((c): c is Task => !!c && !c.deleted && repeatDayKey(c) === key)
+    const done = copies.find((c) => c.state === 'done')
+    if (done && keep.state !== 'done') {
+      await patchInTx(db.tasks, 'task', keep.id, { state: 'done', completedAt: done.completedAt ?? Date.now() })
+    }
+    for (const c of copies) if ((await patchInTx(db.tasks, 'task', c.id, SKIP)).changed) removed++
+  })
+  if (removed) notifyChange()
+  return removed
+}
+
 /** Two copies of the same repeating task — each its own series, landing on
-    the same days at the same time — are one repeat: the copy with the
+    the same days at the same time, and the same in everything the owner
+    sets on a repeat (title, notes, end time, priority, goal, project,
+    estimate, reminder, step names) — are one repeat: the copy with the
     lowest series id carries on (so every device keeps the same one) and the
     others end. Removing one day's copy at a time (all dedupe used to do)
     left both repeating, so the task showed twice on every future day. The
-    same title at different times (a morning and an evening chart review)
-    is meant and kept. */
+    same title at different times (a morning and an evening chart review),
+    or with different notes, steps or goal (two repeats the owner made), is
+    meant and kept — never matched by title alone (code review, 2026-12-23). */
 async function dedupeRecurringSeries(): Promise<void> {
   const today = todayStr()
   const phase = (s: Task) => {
@@ -798,9 +834,14 @@ async function dedupeRecurringSeries(): Promise<void> {
     for (let i = 0; d && d <= today && i < 2000; i++) d = nextDay(s, d)
     return d ?? s.id
   }
+  const hm = (iso?: string) => iso?.slice(11, 16) ?? ''
   const copies = new Map<string, string[]>()
   for (const s of await activeRecurringSeries()) {
-    const key = `${s.title}|${s.recurrence}|${phase(s)}|${s.timeBlockStart?.slice(11, 16) ?? ''}`
+    const key = JSON.stringify([
+      s.title, s.recurrence, phase(s), hm(s.timeBlockStart), hm(s.timeBlockEnd), s.notes ?? '', s.priority,
+      s.goalId ?? '', s.projectId ?? '', s.estimatedHours ?? null, s.reminderDaysBefore ?? null,
+      live(s.checklist).map((x) => x.text),
+    ])
     copies.set(key, [...(copies.get(key) ?? []), s.seriesId!])
   }
   for (const ids of copies.values()) {
@@ -914,6 +955,10 @@ async function rollRecurringTasksInner() {
       sortOrder: undefined,
       // the series may go on from a skipped (deleted) day
       deleted: 0,
+      // a new day is the owner's, not the app's that made the first one
+      // (Task.source): a Knowledge session set to repeat isn't a new part
+      source: undefined,
+      sourceRef: undefined,
       updatedAt: Date.now(),
     }
     await writeAndQueue(db.tasks, 'task', next, { derived: true })

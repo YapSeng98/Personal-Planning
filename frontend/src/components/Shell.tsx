@@ -17,6 +17,7 @@ import PageGuard from './PageGuard'
 import { pageScrollY, pageScrollTo, onPageScroll } from '../lib/scroll'
 import { reminderPrefs, reminderBody, type Reminder } from '../lib/reminders'
 import { useEscape } from '../lib/escape'
+import { parseTaskLink, openTaskLink } from '../lib/taskLink'
 
 const links: { to: string; key: string; ico: IconName }[] = [
   { to: '/', key: 'nav.today', ico: 'today' },
@@ -275,6 +276,13 @@ export default function Shell() {
     if (!new URLSearchParams(search).has('add')) return
     setAdding(true)
     navigate(pathname, { replace: true })
+  }, [search, pathname, navigate])
+  // a link to one task (#/task/<id>, ?focus=1): Today, with that task open
+  useEffect(() => {
+    const link = parseTaskLink(pathname, search)
+    if (!link) return
+    navigate('/', { replace: true })
+    openTaskLink(link, setSearchTask).catch(() => {})
   }, [search, pathname, navigate])
   useEffect(() => {
     let last = pageScrollY()

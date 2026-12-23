@@ -410,6 +410,13 @@
   .today-grid .hero-card .ask-chips::-webkit-scrollbar { display: none; }
   .today-grid .hero-card .ask-chips button { flex: none; }
 }
+/* 320 px: a long name breaks between its words, not inside one (QA N1,
+   "Christophe / r Tan"): a smaller greeting and clock give the name's longest
+   word room; only one word wider than the whole column still breaks */
+@media (max-width: 359px) {
+  .today-grid .hero-card > .hero-hi { font-size: 1.25rem !important; overflow-wrap: break-word; }
+  .today-grid .hero-card .hc-time { font-size: 1.8rem !important; }
+}
 /* phones: Focus sits under the title, clear of the floating + in the corner */
 @media (max-width: 639px) {
   .kpi .kpi-go { position: static; align-self: flex-start; margin-top: 10px; }

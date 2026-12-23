@@ -41,16 +41,17 @@ export async function binItems(): Promise<BinItem[]> {
   ])
   // Left out: only a repeat's day that is an exact copy of a live day of the
   // same repeat — a duplicate the app removed (dedupeRecurringOccurrences,
-  // same repeatDayKey); bringing it back would only see it removed again.
+  // same repeatDayKey but for the state, which a removed copy no longer
+  // has); bringing it back would only see it removed again.
   // Every other deleted task shows. Until 2026-12-23 the clean-up also
   // removed one-off tasks, copies and Daily Brief items that shared a title,
   // day and time with another task, and this list hid them (QA M-A): they
   // show now, so they can be restored.
   const copied = tasks.some((t) => t.seriesId)
-    ? new Set((await db.tasks.filter((t) => !t.deleted && !!t.seriesId && !!t.due).toArray()).map(repeatDayKey))
+    ? new Set((await db.tasks.filter((t) => !t.deleted && !!t.seriesId && !!t.due).toArray()).map((t) => repeatDayKey(t, false)))
     : new Set<string | null>()
   const items: BinItem[] = [
-    ...tasks.filter((x) => { const k = repeatDayKey(x); return !k || !copied.has(k) }).map((x) => ({ kind: 'task' as const, id: x.id, title: x.title, detail: x.due, deletedAt: x.updatedAt, files: 0 })),
+    ...tasks.filter((x) => { const k = repeatDayKey(x, false); return !k || !copied.has(k) }).map((x) => ({ kind: 'task' as const, id: x.id, title: x.title, detail: x.due, deletedAt: x.updatedAt, files: 0 })),
     ...goals.map((x) => ({ kind: 'goal' as const, id: x.id, title: x.title, detail: x.type, deletedAt: x.updatedAt, files: 0 })),
     ...habits.map((x) => ({ kind: 'habit' as const, id: x.id, title: x.name, emoji: x.emoji, deletedAt: x.updatedAt, files: 0 })),
     ...projects.map((x) => ({ kind: 'project' as const, id: x.id, title: x.title, deletedAt: x.updatedAt, files: 0 })),

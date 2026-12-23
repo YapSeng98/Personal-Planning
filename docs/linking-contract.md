@@ -1,4 +1,10 @@
-# Linking an app to the Planner: the contract (version 1, 2026-12)
+# Linking an app to the Planner: the contract (version 2, 2026-12-23)
+
+Version 2 adds, for Knowledge only (`source = kb`): the time block, changes
+after the owner's tap, reading its own deleted rows, the link that opens one
+task, and the Knowledge badge. Nothing in version 1 changed; Daily Brief
+needs nothing new. The database needs no change for it (`npm run test:sql`
+→ "Knowledge's contract (version 2)").
 
 The Planner is the main app. Daily Brief, Knowledge Base and BizTrack are
 sub-apps that link into it. This page is what a sub-app may do, and what the
@@ -12,12 +18,16 @@ There are two ways in:
 | What happens | The sub-app opens a Planner link. The Planner shows a filled-in new task, and the owner saves it. | The sub-app writes tasks itself with the owner's Planner sign-in. |
 | Needs | Nothing: no key, no sign-in, works offline | Same Supabase project, the shared sign-in (same web address), this contract's rules |
 | Sees the Planner's changes | No | Yes (reads its tasks back) |
-| Used by | Knowledge Base, BizTrack (recommended) | Daily Brief (since 2026-10) |
+| Used by | BizTrack (recommended) | Daily Brief (since 2026-10), Knowledge (version 2, below) |
 
 Start with **A**. Use **B** only when the sub-app must show the task's state
 (done, renamed) back to the owner.
 
 ## A. The Add-to-Planner link
+
+**Not built yet** (checked 2026-12-23): today the Planner reads only
+`add=1`, which opens an empty new task (the home-screen shortcut). The rest of
+this section is the design for when a sub-app needs it.
 
 ```
 https://yapseng98.github.io/Personal-Planning/#/?add=1&title=…&src=kb&ref=…
@@ -77,6 +87,60 @@ Rules. Each one is already relied on and tested (`npm run test:sql` →
 6. Ids, `source` and the footer as below. The footer's start must never
    change.
 
+## Knowledge (version 2)
+
+Knowledge writes its study sessions the B way, with these additions. Every
+other rule of B holds.
+1. **Ids and refs:** `source` = `kb`, `sourceRef` = `<item key>#<plan>.<part>`
+   (for example `res:s2-1-1#1.3`; the item key follows Knowledge's own rule
+   `(res|top|lvl|trk|own|path):[A-Za-z0-9._:-]{1,80}`), id =
+   `uuidFrom('kb:<account id>:<sourceRef>')`. A ref is never reused.
+2. **Time block:** a create may set `timeBlockStart` and `timeBlockEnd`
+   (`YYYY-MM-DDTHH:MM`, on the task's `due` day), as the Planner's own form does.
+3. **A create** sends only `title`, `notes`, `due`, `priority`, `source`,
+   `sourceRef` and the time block, never `state` or `deleted`. A retry sends
+   the stored create again with its first edit time, so it loses to every
+   later edit made in the Planner and never brings back a deleted task.
+4. **After the owner's tap** on a button in Knowledge that says what will
+   change, Knowledge may change these fields of its own tasks (read back just
+   before, `source = kb` and that item's `sourceRef`): `due` (with the time
+   block moved to the new day), `title`, `state` (`open` / `done`) and
+   `deleted: true`. Each field is stamped with the time of the tap, so the
+   latest edit of a field wins, from either app.
+5. **Never** (unchanged): project, goal, steps, focus time, repeats, order,
+   top task, and any task without `source = kb`.
+6. **Read back** with a plain select by `source = 'kb'`, deleted rows too, so
+   a session removed in the Planner shows as removed in Knowledge.
+7. **The footer** `— Knowledge Base · <item title>` stays the last line of the
+   notes.
+
+**What the Planner shows for it:**
+- **Badge** on the task in Today and on the Board: "Knowledge · 2/4": parts
+  of that plan done, out of the highest part number the Planner has for it
+  (deleted parts count, as in Knowledge's ring; this device keeps a deleted
+  task for 30 days). A task whose `sourceRef` isn't a plan's part says just
+  "Knowledge". A ✓ follows when every part is done.
+- **Open in Knowledge** inside the task:
+  `https://yapseng98.github.io/Knowledge_Management_System/#/item/<item key>`,
+  the key taken from `sourceRef`, checked against Knowledge's rule and
+  `encodeURIComponent`-encoded. Any other `sourceRef` shows no button.
+
+## The link that opens one task
+
+```
+https://yapseng98.github.io/Personal-Planning/#/task/<task id>
+https://yapseng98.github.io/Personal-Planning/#/task/<task id>?focus=1
+```
+`&focus=1` in place of `?focus=1` works too.
+- It opens Today with that task's sheet. With `focus=1` it starts the focus
+  timer on it instead (Pomodoro as last chosen on that device).
+- A task not on the device yet asks for a fresh sync and waits for it (10 s
+  at most), then says "That task isn't on this device yet…". A deleted task says where
+  to restore it. A done or cancelled task opens without starting the timer.
+- Like the add link, it changes nothing else: no task is made or edited, and
+  a focus already running on another task is left alone (the task opens with
+  a note instead).
+
 ## The shared rules
 
 **Task id.** A sub-app's task always gets the same id for the same thing, on
@@ -91,7 +155,9 @@ usual 8-4-4-4-12 form. (The Planner's `db.ts uuidFrom` and Daily Brief's
 **`source` / `sourceRef`** (columns `source`, `source_ref`): which app made
 the task (`daily-brief`, `kb`, `biztrack`; empty = made in the Planner), and
 that app's id for it. They're set when the task is made and never copied: a
-task copied in the Planner is the owner's own. A Planner whose database hasn't
+task copied in the Planner is the owner's own, and so are the new and skipped
+days of a task the owner set to repeat (Planner versions before 2026-12-24
+copied them onto those days; the badge counts each part once). A Planner whose database hasn't
 been updated yet holds them back and sends them later. Check
 `sync_pull(...).fields.task` includes `source` before relying on reading it.
 Daily Brief's tasks from before version 1 were tagged by their footer.
@@ -119,9 +185,8 @@ about other people beyond a first name:
 - **Daily Brief:** already on B. Next: set `source: 'daily-brief'` and
   `sourceRef` (the item key) on Take, and find its tasks by `source` instead of
   the footer (keep the footer).
-- **Knowledge Base:** an "Add to Planner" link per resource (`src=kb`,
-  `ref=` the resource id, `url=` the resource). Its own progress table should
-  get a real sign-in before anything links to it.
+- **Knowledge:** on B with version 2 (above), from its phase 1. It uses the
+  link that opens one task for "Open in Planner" and "Start focus".
 - **BizTrack:** an "Add to Planner" link on an activity (`due`, `time`,
   `hours`, `src=biztrack`, `ref=` the activity's sys_id), shown to the
   owner only, not to downline users.

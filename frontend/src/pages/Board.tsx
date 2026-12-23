@@ -17,6 +17,8 @@ import { computeProjectStats, type ProjectStat } from '../lib/projectStats'
 import { useLang } from '../lib/i18n'
 import { stepCount } from '../lib/items'
 import { fromDailyBrief } from '../lib/tasks'
+import { fromKnowledge, useKbCounts, type KbCount } from '../lib/knowledge'
+import KbBadge from '../components/KbBadge'
 
 const RING_R = 26
 const RING_C = 2 * Math.PI * RING_R
@@ -83,7 +85,7 @@ function byDue(a: Task, b: Task): number {
   return a.id.localeCompare(b.id)
 }
 
-function BoardCard({ task, proj, onEdit }: { task: Task; proj?: Project; onEdit: () => void }) {
+function BoardCard({ task, proj, kbCounts, onEdit }: { task: Task; proj?: Project; kbCounts: Map<string, KbCount>; onEdit: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id })
   const { t, lang } = useLang()
   const steps = stepCount(task.checklist)
@@ -98,11 +100,13 @@ function BoardCard({ task, proj, onEdit }: { task: Task; proj?: Project; onEdit:
     >
       {proj && <span className="b-acc" style={{ background: projectColorVar(proj.color) }} />}
       <div className="t">{task.title}</div>
-      {(task.due || Boolean(task.isMit) || task.recurrence || proj || steps.all > 0 || fromDailyBrief(task)) && (
+      {(task.due || Boolean(task.isMit) || task.recurrence || proj || steps.all > 0 || fromDailyBrief(task) || fromKnowledge(task)) && (
         <div className="meta">
           {Boolean(task.isMit) && <span className="b-star" title={t('task.mitFull')}><Icon name="star" size={12} strokeWidth={2} className="ic-fill" /></span>}
           {task.recurrence && <span className="b-recur" title={(task.due && describeRepeat(task.recurrence, task.due, t, lang)) || t('task.repeat')}><Icon name="repeat" size={12} strokeWidth={2.2} /></span>}
-          {fromDailyBrief(task) && <span className="tbrief" title={t('brief.badgeTitle')}><Icon name="clipboard" size={11} strokeWidth={2.2} />{t('brief.badge')}</span>}
+          {fromKnowledge(task)
+            ? <KbBadge task={task} counts={kbCounts} />
+            : fromDailyBrief(task) && <span className="tbrief" title={t('brief.badgeTitle')}><Icon name="clipboard" size={11} strokeWidth={2.2} />{t('brief.badge')}</span>}
           {steps.all > 0 && <span className={`tsteps num ${steps.done === steps.all ? 'all' : ''}`}><Icon name="check" size={11} strokeWidth={2.6} />{steps.done}/{steps.all}</span>}
           {task.due && <span className="num">{task.due.slice(5)}</span>}
           {proj && (
@@ -118,11 +122,12 @@ function BoardCard({ task, proj, onEdit }: { task: Task; proj?: Project; onEdit:
 }
 
 function BoardColumn({
-  status, label, tasks, projectsById, draft, onDraftChange, onAdd, onEdit, emptyLabel, addPh, canAdd,
+  status, label, tasks, projectsById, kbCounts, draft, onDraftChange, onAdd, onEdit, emptyLabel, addPh, canAdd,
 }: {
   status: TaskState
   label: string
   tasks: Task[]
+  kbCounts: Map<string, KbCount>
   projectsById?: Record<string, Project>
   draft: string
   onDraftChange: (v: string) => void
@@ -142,7 +147,7 @@ function BoardColumn({
       <div ref={setNodeRef} className={`board-drop ${isOver ? 'over' : ''}`}>
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
           {tasks.map((task) => (
-            <BoardCard key={task.id} task={task} proj={task.projectId ? projectsById?.[task.projectId] : undefined} onEdit={() => onEdit(task)} />
+            <BoardCard key={task.id} task={task} proj={task.projectId ? projectsById?.[task.projectId] : undefined} kbCounts={kbCounts} onEdit={() => onEdit(task)} />
           ))}
         </SortableContext>
         {tasks.length === 0 && <div className="board-empty-col">{emptyLabel}</div>}
@@ -166,6 +171,7 @@ export default function Board() {
   const [projects, setProjects] = useState<Project[]>([])
   const [selected, setSelected] = useState('')
   const [tasks, setTasks] = useState<Task[]>([])
+  const kbCounts = useKbCounts(tasks)
   const [draft, setDraft] = useState('')
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [projectSheet, setProjectSheet] = useState<'closed' | 'new' | Project>('closed')
@@ -391,6 +397,7 @@ export default function Board() {
                   label={t(col.labelKey)}
                   tasks={colTasks(col.status)}
                   projectsById={isAll ? projectsById : undefined}
+                  kbCounts={kbCounts}
                   draft={draft}
                   onDraftChange={setDraft}
                   onAdd={addTask}

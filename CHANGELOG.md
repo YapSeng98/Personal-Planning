@@ -6,6 +6,17 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-12-24
+
+- **Knowledge link: badge, Open in Knowledge, and links that open one task.**
+  Study tasks made by Knowledge show a "Knowledge · 2/4" badge on Today and the
+  Board, and an "Open in Knowledge" button inside the task. A link like
+  `#/task/<id>` opens that task (add `&focus=1` to start the focus timer).
+- **Safer duplicate clean-up.** A repeat day made twice is fixed in one step that
+  keeps its tick, and two different repeats are never merged by title alone.
+- A saved repeat waits for the sync before adding today's copy; the Settings
+  clean-up can no longer get stuck; long names wrap between words on small phones.
+
 ## 2026-12-23
 
 - **Hotfix: tasks with the same title are no longer deleted.** A second task

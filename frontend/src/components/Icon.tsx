@@ -7,7 +7,7 @@ export type IconName =
   | 'settings' | 'more' | 'search' | 'close' | 'trash' | 'folder' | 'pencil'
   | 'chevronLeft' | 'chevronRight' | 'plus' | 'check' | 'sparkle' | 'image' | 'move' | 'pin'
   | 'play' | 'pause' | 'stop' | 'timer' | 'down' | 'external' | 'minimise' | 'expand' | 'shrink' | 'reload' | 'copy'
-  | 'star' | 'repeat' | 'note' | 'bell' | 'flame' | 'moon' | 'sun' | 'cloudSun' | 'clipboard' | 'paperclip' | 'list' | 'eraser' | 'undo' | 'redo'
+  | 'star' | 'repeat' | 'note' | 'bell' | 'flame' | 'moon' | 'sun' | 'cloudSun' | 'clipboard' | 'book' | 'paperclip' | 'list' | 'eraser' | 'undo' | 'redo'
 
 const PATHS: Record<IconName, React.ReactNode> = {
   // task / day markers (2026-11-28: they replace the ⭐ 🔁 📝 ⏱ 🔔 🌙 🔥 📋 📎 emoji in the chrome)
@@ -58,6 +58,13 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M9 4.6H7.3a1.8 1.8 0 0 0-1.8 1.8v12.8a1.8 1.8 0 0 0 1.8 1.8h9.4a1.8 1.8 0 0 0 1.8-1.8V6.4a1.8 1.8 0 0 0-1.8-1.8H15" />
       <rect x="9" y="3" width="6" height="3.3" rx="1" />
       <path d="M9 11.5h6M9 15h4" />
+    </>
+  ),
+  // tasks from Knowledge (the learning app): an open book
+  book: (
+    <>
+      <path d="M12 6.6C10.2 5.2 7.6 4.6 4 4.8v13.4c3.6-.2 6.2.4 8 1.8 1.8-1.4 4.4-2 8-1.8V4.8c-3.6-.2-6.2.4-8 1.8z" />
+      <path d="M12 6.6V20" />
     </>
   ),
   paperclip: <path d="M19.5 11.6l-7.6 7.6a4.9 4.9 0 0 1-6.9-6.9l8-8a3.3 3.3 0 0 1 4.6 4.6l-8 8a1.6 1.6 0 0 1-2.3-2.3l7.3-7.3" />,

@@ -42,7 +42,9 @@ running history of what shipped.
 - **Reminders** — also while the app is closed (web push).
 - **Quick apps** — Daily Brief, the Knowledge Base, BizTrack and Trading Hub
   open in a resizable pop-up window; tasks taken in the Daily Brief land in the
-  Planner. The rules for linked apps are in `docs/linking-contract.md`.
+  Planner. Study sessions Knowledge adds carry a "Knowledge · 2/4" badge and an
+  **Open in Knowledge** button, and `#/task/<id>` (with `?focus=1`) opens one
+  task. The rules for linked apps are in `docs/linking-contract.md`.
 - **Settings** — looks and backgrounds (Nebula is the default), language
   (EN/中文), quick apps, AI proxy URL and a connection test, YouTube tabs on
   Today (with the extension download), change password, sync status,
@@ -132,6 +134,6 @@ node ../ai-proxy/test.mjs   # the AI Worker
 ## Status
 
 Actively developed. See `CHANGELOG.md` for what has shipped (newest:
-2026-12-23). The database update (`supabase/schema.sql`, version 1: database
+2026-12-24). The database update (`supabase/schema.sql`, version 1: database
 version check, task source, AI memory) ran on the live database on
 2026-12-21.

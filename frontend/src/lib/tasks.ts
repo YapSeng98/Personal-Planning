@@ -1,6 +1,6 @@
 // Task operations shared by screens.
-import { db, patchAndQueue, type Task } from '../db/db'
-import { syncNow } from '../sync/engine'
+import { db, patchAndQueue, rollRecurringTasks, type Task } from '../db/db'
+import { syncNow, syncSettled } from '../sync/engine'
 
 /** The Daily Brief app (Work_Management_System) shares this Supabase account:
     its "Take" creates Planner tasks through sync_push, with a footer line in
@@ -41,5 +41,17 @@ export async function moveTasksTo(list: Task[], day: string) {
     if (task.timeBlockEnd) patch.timeBlockEnd = day + task.timeBlockEnd.slice(10, 16)
     await patchAndQueue(db.tasks, 'task', task.id, patch)
   }
+  syncNow()
+}
+
+/** A repeat was just saved: make its day for today now (QA S-2), once the
+    sync that save started has settled — capped at 10 s, as at launch
+    (db.ts startRecurringLoop). Rolled from what this device had before the
+    pull, a day skipped or a repeat stopped on another device meanwhile would
+    be made again, and come back on every device (code review S3,
+    2026-12-23). Offline or in the demo there's no sync to wait for. */
+export async function rollAfterSave(): Promise<void> {
+  await Promise.race([syncSettled(), new Promise((r) => setTimeout(r, 10_000))])
+  await rollRecurringTasks({ fresh: true })
   syncNow()
 }

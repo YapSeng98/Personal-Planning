@@ -158,7 +158,7 @@ export default function Settings() {
   const [filesUp, setFilesUp] = useState(0)
   const { extension } = useNowPlaying()
   const extCurrent = extension.installed && !olderVersion(extension.version ?? '1.0.0', EXTENSION_VERSION)
-  const [cleanup, setCleanup] = useState<{ state: 'idle' | 'running' | 'done'; msg: string }>({ state: 'idle', msg: '' })
+  const [cleanup, setCleanup] = useState<{ state: 'idle' | 'running' | 'done' | 'err'; msg: string }>({ state: 'idle', msg: '' })
   const [backup, setBackup] = useState<{ state: 'idle' | 'running' | 'done' | 'err'; msg: string }>({ state: 'idle', msg: '' })
   const [restore, setRestore] = useState<{ state: 'idle' | 'checking' | 'err'; msg: string }>({ state: 'idle', msg: '' })
   const [plan, setPlan] = useState<RestorePlan | null>(null)
@@ -262,11 +262,16 @@ export default function Settings() {
 
   async function runCleanup() {
     setCleanup({ state: 'running', msg: '' })
-    const removed = await cleanupDuplicateRecurringTasks()
-    setCleanup({
-      state: 'done',
-      msg: removed === 0 ? t('set.cleanupNone') : t(removed === 1 ? 'set.cleanupRemoved' : 'set.cleanupRemovedPlural', { n: removed }),
-    })
+    // a failure says so and frees the button; it never stays on "Checking…"
+    try {
+      const removed = await cleanupDuplicateRecurringTasks()
+      setCleanup({
+        state: 'done',
+        msg: removed === 0 ? t('set.cleanupNone') : t(removed === 1 ? 'set.cleanupRemoved' : 'set.cleanupRemovedPlural', { n: removed }),
+      })
+    } catch (e) {
+      setCleanup({ state: 'err', msg: t('set.cleanupErr', { msg: e instanceof Error ? e.message : String(e) }) })
+    }
   }
 
   async function changePw() {
@@ -578,6 +583,7 @@ export default function Settings() {
           {cleanup.state === 'running' ? t('set.cleanupRunning') : t('set.cleanupBtn')}
         </button>
         {cleanup.state === 'done' && <div className="ai-status ok">✓ {cleanup.msg}</div>}
+        {cleanup.state === 'err' && <div className="ai-status err" role="alert">✕ {cleanup.msg}</div>}
       </div>
 
       <p className="about-line">{t('set.about')}</p>

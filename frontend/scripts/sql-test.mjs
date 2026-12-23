@@ -555,6 +555,70 @@ await as(U1)
 check('a push for another account\'s task id is rejected', r[0].outcome === 'rejected' && (await row('tasks', bid)).title === 'Quote for Ali')
 }
 
+// ---- Knowledge's sessions: linking contract version 2 (docs/linking-contract.md).
+// Knowledge (another repo, kms-link/planner-link.mjs) writes study sessions
+// through sync_push with source 'kb' and fixed ids: a create sends only
+// title/notes/due/priority/source/sourceRef (+ the time block, v2) and never
+// state or deleted; after the owner's tap it may change due + time block,
+// title, state and deleted on its own tasks; it reads its own rows back,
+// deleted ones too. The database needs no change for this: a schema change
+// that breaks it fails here.
+{
+console.log('\n— Knowledge\'s contract (version 2)')
+const kbPush = (id, patch, baseRev, at) => {
+  const fields = Object.keys(patch)
+  return { table: 'task', client_uuid: id, payload: patch, edited_at: at, base_rev: baseRev, fields, field_times: Object.fromEntries(fields.map((f) => [f, at])) }
+}
+const kbRows = async (uid) => {
+  await as(uid)
+  await db.exec('set role authenticated')
+  try {
+    return (await db.query(`select id, title, state, deleted, due::text as due, time_block_start, time_block_end, source, source_ref, rev
+      from public.tasks where source = 'kb' order by source_ref`)).rows
+  } finally { await db.exec('reset role') }
+}
+await as(U1)
+const kid = uuid(), ref = 'res:s2-1-1#1.1'
+const create = { title: 'Study: pandas documentation · part 1', notes: 'Open in Knowledge: https://yapseng98.github.io/Knowledge_Management_System/#/item/res%3As2-1-1\n— Knowledge Base · pandas documentation', due: '2026-12-24', priority: 3, source: 'kb', sourceRef: ref, timeBlockStart: '2026-12-24T20:00', timeBlockEnd: '2026-12-24T21:00' }
+let r = await push([kbPush(kid, create, null, 20_000)])
+let k = await row('tasks', kid)
+check('v2 create: a session with a time block (20:00-21:00) is stored with source kb', r[0].outcome === 'applied' && k.source === 'kb' && k.source_ref === ref && k.time_block_start !== null && k.state === 'open' && k.deleted === false)
+const kp = (await pullRaw('1970-01-01')).records.find((x) => x.client_uuid === kid)
+check('…and the Planner pulls the block at 20:00-21:00 on 24 Dec', String(kp?.data.timeBlockStart).slice(0, 16).replace(' ', 'T') === '2026-12-24T20:00' && String(kp?.data.timeBlockEnd).slice(11, 16) === '21:00', `${kp?.data.timeBlockStart} – ${kp?.data.timeBlockEnd}`)
+// the owner edits the notes and adds a step in the Planner (as the app pushes)
+await push([{ table: 'task', client_uuid: kid, payload: taskP({ notes: 'chapter 3 first\n— Knowledge Base · pandas documentation', checklist: [{ id: 's1', text: 'read ch.3', t: 21_000 }] }), edited_at: 21_000, base_rev: 1, fields: ['notes', 'checklist'], field_times: { notes: 21_000, checklist: 21_000 }, att_up: [], att_rm: [] }])
+// after the owner's tap in Knowledge (still on rev 1): move to Sat 26 Dec, same times, and rename
+r = await push([kbPush(kid, { due: '2026-12-26', timeBlockStart: '2026-12-26T20:00', timeBlockEnd: '2026-12-26T21:00', title: 'Study: pandas documentation · part 1 (catch-up)' }, 1, 22_000)])
+k = await row('tasks', kid)
+const due2 = (await db.query(`select due::text as d from public.tasks where id = $1`, [kid])).rows[0].d
+check('v2 re-date + rename from a stale copy applies (flagged foreign)', r[0].outcome === 'applied' && r[0].foreign === true && due2 === '2026-12-26' && k.title.endsWith('(catch-up)') && new Date(k.time_block_start).toISOString().slice(0, 16) === new Date(Date.parse('2026-12-26T20:00')).toISOString().slice(0, 16), JSON.stringify({ due: due2, title: k.title, tb: k.time_block_start }))
+check('…and keeps what the owner changed in the Planner (notes, steps)', k.notes.startsWith('chapter 3 first') && JSON.stringify(k.checklist).includes('read ch.3'))
+// a retry of the original create (stored once, replayed with its own time) loses to every later edit
+r = await push([kbPush(kid, create, null, 20_000)])
+k = await row('tasks', kid)
+const due3 = (await db.query(`select due::text as d from public.tasks where id = $1`, [kid])).rows[0].d
+check('a replayed create changes nothing that was edited later (title, date, block, notes)', r[0].outcome === 'applied' && due3 === '2026-12-26' && k.title.endsWith('(catch-up)') && k.notes.startsWith('chapter 3 first'), JSON.stringify({ due: due3, title: k.title }))
+// the owner ticks it done in the Planner, then deletes it; Knowledge reads both back
+await push([{ table: 'task', client_uuid: kid, payload: taskP({ state: 'done' }), edited_at: 23_000, base_rev: Number(k.rev), fields: ['state'], field_times: { state: 23_000 }, att_up: [], att_rm: [] }])
+k = await row('tasks', kid)
+await push([{ table: 'task', client_uuid: kid, payload: taskP({ deleted: true }), edited_at: 24_000, base_rev: Number(k.rev), fields: ['deleted'], field_times: { deleted: 24_000 }, att_up: [], att_rm: [] }])
+let mine = await kbRows(U1)
+check('Knowledge reads its own rows back, deleted ones too (removed in the Planner shows)', mine.some((x) => x.id === kid && x.deleted === true && x.state === 'done'))
+check('…and another account reads none of them', !(await kbRows(U2)).some((x) => x.id === kid))
+await as(U1)
+// a replayed create never brings a deleted session back (it carries no state or deleted)
+r = await push([kbPush(kid, create, null, 20_000)])
+k = await row('tasks', kid)
+check('a replayed create leaves the deleted session deleted and done', k.deleted === true && k.state === 'done')
+// after a tap: Knowledge marks a second part done, then removes a third
+const k2 = uuid(), k3 = uuid()
+await push([kbPush(k2, { ...create, title: 'Study: pandas documentation · part 2', sourceRef: 'res:s2-1-1#1.2', due: '2026-12-27', timeBlockStart: '2026-12-27T20:00', timeBlockEnd: '2026-12-27T21:00' }, null, 25_000)])
+await push([kbPush(k3, { ...create, title: 'Study: pandas documentation · part 3', sourceRef: 'res:s2-1-1#1.3', due: '2026-12-31', timeBlockStart: '', timeBlockEnd: '' }, null, 25_000)])
+r = await push([kbPush(k2, { state: 'done' }, 1, 26_000), kbPush(k3, { deleted: true }, 1, 26_000)])
+check('v2 after a tap: Knowledge ticks a part done and removes another (soft delete)', r.every((x) => x.outcome === 'applied') && (await row('tasks', k2)).state === 'done' && (await row('tasks', k3)).deleted === true)
+check('…a session without a time block is still allowed', (await row('tasks', k3)).time_block_start === null)
+}
+
 // ---- repeat_next / repeat_on agree with the app's lib/repeat.ts
 {
 console.log('\n— custom repeats: database = app')

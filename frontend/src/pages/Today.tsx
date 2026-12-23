@@ -37,6 +37,8 @@ import DaySchedule, { SchedColorPick, useSchedColor } from '../components/DaySch
 import HabitCarousel from '../components/HabitCarousel'
 import { PLAN_TOMORROW } from '../lib/command'
 import { openAppFromClick, useShownApps } from '../lib/appWindow'
+import { fromKnowledge, useKbCounts, type KbCount } from '../lib/knowledge'
+import KbBadge from '../components/KbBadge'
 
 interface HabitView extends Habit {
   doneToday: number
@@ -179,8 +181,10 @@ function TimerButton({ task, since, t }: { task: Task; since?: number; t: TFn })
     a way to move a task that doesn't need a drag. */
 interface PrioMove { up?: () => void; down?: () => void; upLabel?: string; downLabel?: string }
 
-function TodayCard({ task, proj, why, timingSince, dropHint, prioMove, fixed, onToggle, onEdit, t }: {
+function TodayCard({ task, proj, why, timingSince, dropHint, prioMove, fixed, kbCounts, onToggle, onEdit, t }: {
   task: Task; proj?: Project; timingSince?: number
+  /** Knowledge plans' parts done (lib/knowledge.ts), for its badge */
+  kbCounts: Map<string, KbCount>
   /** the By time view: shown in time order, so no dragging */
   fixed?: boolean
   /** the top task's reason: its goal's "why it matters" (lib/goals.ts) */
@@ -206,7 +210,7 @@ function TodayCard({ task, proj, why, timingSince, dropHint, prioMove, fixed, on
       <button className={`check ${done ? 'on' : ''}`} onClick={onToggle} aria-label={task.title}>✓</button>
       <button className="tbody" onClick={onEdit} title={task.title}>
         <div className={`ttitle ${done ? 'done' : ''}`}>{task.title}</div>
-        {(Boolean(task.isMit) || task.recurrence || proj || task.notes || spent > 0 || task.estimatedHours || steps.all > 0 || task.timeBlockStart) && (
+        {(Boolean(task.isMit) || task.recurrence || proj || task.notes || spent > 0 || task.estimatedHours || steps.all > 0 || task.timeBlockStart || fromKnowledge(task)) && (
           <div className="tmeta">
             {/* phones: the time sits here, so the title gets the width */}
             {task.timeBlockStart && (
@@ -219,7 +223,9 @@ function TodayCard({ task, proj, why, timingSince, dropHint, prioMove, fixed, on
                 <Icon name="check" size={11} strokeWidth={2.6} />{steps.done}/{steps.all}
               </span>
             )}
-            {fromDailyBrief(task)
+            {fromKnowledge(task)
+              ? <KbBadge task={task} counts={kbCounts} />
+              : fromDailyBrief(task)
               ? <span className="tbrief" title={t('brief.badgeTitle')}><Icon name="clipboard" size={11} strokeWidth={2.2} />{t('brief.badge')}</span>
               : task.notes && <span className="tnote" title={t('task.notes')}><Icon name="note" size={12} strokeWidth={2.1} /></span>}
             {(spent > 0 || !!task.estimatedHours) && (
@@ -640,6 +646,7 @@ export default function Today() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loaded, setLoaded] = useState(false)
   const [overdue, setOverdue] = useState<Task[]>([])
+  const kbCounts = useKbCounts([...tasks, ...overdue])
   const [showAllOverdue, setShowAllOverdue] = useState(false)
   const [tomorrowCount, setTomorrowCount] = useState(0)
   const [planning, setPlanning] = useState(false)
@@ -952,6 +959,7 @@ export default function Today() {
       proj={task.projectId ? projects[task.projectId] : undefined}
       why={task.isMit ? whyFor(task.goalId, goals)?.text : undefined}
       timingSince={timer?.taskId === task.id ? timer.startedAt : undefined}
+      kbCounts={kbCounts}
       onToggle={() => toggleTask(task)}
       onEdit={() => setEditing(task)}
       t={t}

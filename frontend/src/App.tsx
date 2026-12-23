@@ -75,6 +75,8 @@ export default function App() {
           }
         >
           <Route path="/" element={<Today />} />
+          {/* a link to one task: Shell opens it over Today (lib/taskLink.ts) */}
+          <Route path="/task/*" element={<Today />} />
           <Route path="/plan" element={<Plan />} />
           <Route path="/board" element={<Board />} />
           <Route path="/goals" element={<Goals />} />
