@@ -1,27 +1,20 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/inter/index.css'
+// Lumen (2026-12-24, the owner's pick): the shared Lumen tokens and fonts
+// (local files, no font host), the shared components in a low cascade layer,
+// the Planner's own component styles, then the Lumen look for them last.
+import './styles/lumen-layer.css'
+import './styles/lumen/tokens.css'
 import './styles/tokens.css'
 import './styles/app.css'
-import './styles/glass.css'
-import '@fontsource-variable/sora/index.css'
-import './styles/cosmic.css'
-import './styles/nebula.css'
-import './styles/lunar.css'
-import './styles/galaxy.css'
-import './styles/pro.css'
-import './styles/sky.css'
-// after sky.css: it reshapes the sky's own scenes in 3D
-import './styles/depth3d.css'
-import './styles/vision.css' // after every look: the app in one floating window (Vision)
-import './styles/layout.css' // the pro layout (Vision Pro + Executive): menu, top bar, Today/Plan/Stats
+import './styles/layout.css' // page structure: tasks, schedule, habits, Plan, Goals, Stats
 import './styles/ai.css' // AI proposals: compact card, ghost preview, checklist sheet, suggestion chip
-import './styles/readable.css' // easier to read and tap (P-009): greys, 12px floor, colour jobs, 44px taps on touch — docs/design-guide.md
+import './styles/readable.css' // easier to read and tap (P-009): 12px floor, 44px taps on touch — docs/design-guide.md
 import './styles/focus.css'
+import './styles/lumen-planner.css' // the Lumen look for every Planner screen (last)
 import App from './App.tsx'
 import { applyTheme } from './lib/theme'
-import { applyBg } from './lib/bg'
-import { startGlassLight } from './lib/glassLight'
+import { startLumenLight } from './lib/lumenLight'
 import { startUpdates } from './lib/pwaUpdate'
 import { trackKeyboard } from './lib/keyboard'
 
@@ -35,9 +28,8 @@ if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
 }
 
 applyTheme() // before first paint, so the saved theme doesn't flash
-applyBg()
 startUpdates()
-startGlassLight()
+startLumenLight() // the light that follows the pointer on panels
 trackKeyboard() // phones: sheets sit above the on-screen keyboard
 
 createRoot(document.getElementById('root')!).render(

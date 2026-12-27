@@ -1,0 +1,146 @@
+/* LUMEN design tokens v1 (2026-12-23). One file for the Planner AND the Knowledge Base.
+   Copy it byte for byte into both apps; compare sha1 before each release (README §6).
+   Only tokens here: no layout, no components. */
+
+@font-face { font-family: 'Lumen Display'; src: url('fonts/sora.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: 'Lumen Text'; src: url('fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+:root {
+  /* ---------- type ---------- */
+  --font-display: 'Lumen Display', 'Sora Variable', 'Sora', 'PingFang SC', 'Hiragino Sans GB', system-ui, sans-serif;
+  --font-text: 'Lumen Text', 'Inter Variable', Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-data: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, 'Roboto Mono', 'PingFang SC', monospace;
+  /* size / line-height. Floor: nothing under 12px. */
+  --fs-hero: 44px;   --lh-hero: 1.02;  /* laptop page title, timer */
+  --fs-h1: 30px;     --lh-h1: 1.08;    /* phone page title */
+  --fs-h2: 20px;     --lh-h2: 1.2;     /* card title */
+  --fs-num: 32px;                       /* big figures, tabular */
+  --fs-title: 16px;  --lh-title: 1.3;  /* row title */
+  --fs-body: 15px;   --lh-body: 1.5;
+  --fs-meta: 13px;   --lh-meta: 1.4;
+  --fs-label: 12px;  --ls-label: .09em; /* data labels: mono, caps (not in 中文) */
+  --fw-display: 700; --fw-strong: 650; --fw-mid: 550;
+
+  /* ---------- space (4px steps) and shape ---------- */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px;
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 28px; --r-pill: 999px;
+  --tap: 44px;              /* minimum hit area on touch screens */
+  --hair: 1px;
+
+  /* ---------- motion ---------- */
+  --t-press: 120ms; --t-state: 200ms; --t-enter: 320ms; --t-fill: 700ms; --t-scan: 1400ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-spring: cubic-bezier(.32,1.28,.52,1);
+  --ease-in-out: cubic-bezier(.65,0,.35,1);
+}
+
+/* ---------- colour: DARK (default) ---------- */
+:root, [data-theme='dark'] {
+  color-scheme: dark;
+  /* the one signature accent: ION */
+  --accent: #3CE6D6;          /* rings, now-line, selection, focus ring, AI mark */
+  --accent-text: #3CE6D6;     /* accent used as text (11.6:1 on panel) */
+  --accent-ink: #03211F;      /* text on an accent fill (10.9:1) */
+  --accent-rgb: 60 230 214;
+  --accent-soft: rgb(var(--accent-rgb) / .12);
+  --accent-line: rgb(var(--accent-rgb) / .38);
+  --accent-glow: rgb(var(--accent-rgb) / .42);
+
+  /* page and atmosphere (never behind text without a panel) */
+  --bg: #05080F;
+  --atmo-1: rgb(60 230 214 / .14);   /* top-left aurora */
+  --atmo-2: rgb(61 91 255 / .16);    /* bottom-right deep blue, atmosphere only, never a state */
+  --grid: rgb(140 200 255 / .055);
+  --star: rgb(210 235 255 / .55);
+
+  /* surfaces: e1 panel, e2 raised, e3 overlay (only e3 and bars blur) */
+  --surface-1: rgb(12 19 34 / .80);
+  --surface-2: rgb(17 27 46 / .90);
+  --surface-3: rgb(10 16 28 / .94);
+  --well: rgb(255 255 255 / .04);
+  --well-hover: rgb(255 255 255 / .07);
+  --line: rgb(150 205 255 / .11);
+  --line-strong: rgb(150 205 255 / .20);
+  --rim: rgb(255 255 255 / .07);     /* lit top edge inside panels */
+  --scrim: rgb(2 4 10 / .62);
+
+  /* text (measured on panel over the brightest aurora spot) */
+  --text-1: #EAF1FB;   /* 15.9:1 */
+  --text-2: #AEBBD0;   /* 9.3:1 */
+  --text-3: #8E9CB4;   /* 6.5:1; lowest text colour allowed */
+
+  /* states: colour + shape + word, never colour alone */
+  --ok: #5BE49B;  --ok-soft: rgb(91 228 155 / .13);
+  --warn: #FFC15A; --warn-soft: rgb(255 193 90 / .13);
+  --bad: #FF7A85;  --bad-soft: rgb(255 122 133 / .13);
+
+  /* data */
+  --ring-off: rgb(255 255 255 / .10);
+  --ring-on: var(--accent);
+  --bar-off: rgb(255 255 255 / .07);
+  --meeting: rgb(150 205 255 / .22);   /* fixed blocks (hatched) */
+  --meeting-line: rgb(150 205 255 / .55); /* 3:1+ vs panel */
+
+  /* elevation */
+  --e1: 0 1px 0 var(--rim) inset, 0 10px 30px -18px rgb(0 0 0 / .8);
+  --e2: 0 1px 0 rgb(255 255 255 / .09) inset, 0 0 0 1px var(--accent-line), 0 18px 50px -20px var(--accent-glow);
+  --e3: 0 1px 0 rgb(255 255 255 / .08) inset, 0 -20px 60px -10px rgb(0 0 0 / .7);
+  --glow-sm: 0 0 10px var(--accent-glow);
+  --blur-bar: 16px; --blur-sheet: 22px;
+}
+
+/* ---------- colour: LIGHT ---------- */
+[data-theme='light'] {
+  color-scheme: light;
+  --accent: #007C87;          /* fills and rings: white text on it 4.96:1; ring vs panel 4.9:1 */
+  --accent-text: #006D77;     /* 5.85:1 on panel, 4.84:1 on the brightest page spot */
+  --accent-ink: #FFFFFF;
+  --accent-rgb: 0 150 160;
+  --accent-soft: rgb(var(--accent-rgb) / .10);
+  --accent-line: rgb(var(--accent-rgb) / .34);
+  --accent-glow: rgb(var(--accent-rgb) / .22);
+
+  --bg: #E8EDF4;
+  --atmo-1: rgb(60 230 214 / .14);
+  --atmo-2: rgb(61 91 255 / .08);
+  --grid: rgb(20 50 90 / .055);
+  --star: rgb(20 60 110 / .18);
+
+  --surface-1: rgb(255 255 255 / .82);
+  --surface-2: rgb(255 255 255 / .94);
+  --surface-3: rgb(250 252 255 / .96);
+  --well: rgb(10 26 51 / .04);
+  --well-hover: rgb(10 26 51 / .07);
+  --line: rgb(16 40 80 / .10);
+  --line-strong: rgb(16 40 80 / .18);
+  --rim: rgb(255 255 255 / .9);
+  --scrim: rgb(20 30 50 / .32);
+
+  --text-1: #0A1324;   /* 17.9:1 */
+  --text-2: #3A4960;   /* 8.8:1 */
+  --text-3: #536279;   /* 5.96:1 */
+
+  --ok: #08703C;  --ok-soft: rgb(8 112 60 / .10);
+  --warn: #8A5200; --warn-soft: rgb(138 82 0 / .10);
+  --bad: #C22A3F;  --bad-soft: rgb(194 42 63 / .09);
+
+  --ring-off: rgb(10 26 51 / .10);
+  --ring-on: #008C96;         /* 3.9:1 vs panel (non-text) */
+  --bar-off: rgb(10 26 51 / .07);
+  --meeting: rgb(16 40 80 / .16);
+  --meeting-line: rgb(40 60 90 / .62);
+
+  --e1: 0 1px 0 var(--rim) inset, 0 8px 26px -16px rgb(20 40 80 / .28);
+  --e2: 0 1px 0 #fff inset, 0 0 0 1px var(--accent-line), 0 18px 44px -22px rgb(0 120 130 / .40);
+  --e3: 0 -16px 50px -12px rgb(20 40 80 / .30);
+  --glow-sm: 0 0 8px var(--accent-glow);
+}
+
+/* ---------- alternative accent (owner choice B): VOLT violet, today's Planner hue ---------- */
+[data-accent='volt'] { --accent: #A497FF; --accent-text: #A497FF; --accent-ink: #0B0A2A; --accent-rgb: 164 151 255; --atmo-1: rgb(164 151 255 / .14); }
+[data-theme='light'][data-accent='volt'] { --accent: #6A58F0; --accent-text: #5443D6; --accent-ink: #FFFFFF; --accent-rgb: 106 88 240; --ring-on: #6A58F0; --atmo-1: rgb(164 151 255 / .14); }
+
+/* ---------- motion off ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-press: 0ms; --t-state: 0ms; --t-enter: 0ms; --t-fill: 0ms; --t-scan: 0ms; }
+}

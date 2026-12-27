@@ -76,10 +76,10 @@ export default defineConfig({
         name: 'Personal Planning System',
         short_name: 'Planner',
         description: 'Vision → Year → Quarter → Month → Week → Day planning',
-        // Cosmic's night sky (the default look) — the splash screen and the
-        // window bar before the app draws; lib/theme.ts follows the look after
-        theme_color: '#050716',
-        background_color: '#050716',
+        // Lumen's ink page — the splash screen and the window bar before the
+        // app draws; lib/theme.ts follows the theme after
+        theme_color: '#05080F',
+        background_color: '#05080F',
         display: 'standalone',
         // PNGs for the home screen: Android's launchers want a maskable one
         // (else the icon sits in a white circle), iPhones use

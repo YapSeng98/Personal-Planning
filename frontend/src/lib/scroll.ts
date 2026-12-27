@@ -1,6 +1,7 @@
-// Which element scrolls the page. On computers the app sits in a window
-// (styles/vision.css) and `.shell-main` scrolls by itself; on phones the
-// page scrolls as usual. Use these instead of window.scrollY / scrollTo.
+// Which element scrolls the page. With Lumen (2026-12-24) the page itself
+// scrolls on every screen; these still answer for a `.shell-main` that
+// scrolls by itself, should a layout bring that back. Use them instead of
+// window.scrollY / scrollTo.
 
 export function pageScroller(): HTMLElement | null {
   const m = document.querySelector<HTMLElement>('.shell-main')

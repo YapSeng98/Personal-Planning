@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 
 export type Lang = 'en' | 'zh'
 export const LANGS: { value: Lang; label: string; native: string }[] = [
@@ -21,7 +21,7 @@ type Dict = Record<string, string>
 const en: Dict = {
   // nav / shell
   'nav.today': 'Today', 'nav.plan': 'Plan', 'nav.board': 'Board', 'nav.goals': 'Goals', 'nav.reviews': 'Review',
-  'nav.sketches': 'Sketches',
+  'nav.sketches': 'Sketches', 'nav.sketchesShort': 'Sketch',
   'nav.stats': 'Stats', 'nav.settings': 'Settings', 'brand': 'Planner',
   'sync.idle': 'Synced', 'sync.syncing': 'Syncing…', 'sync.offline': 'Offline — changes queued',
   'sync.local': 'Local only', 'sync.error': 'Sync error — retrying', 'sync.signedOut': 'Signed out — not syncing',
@@ -263,10 +263,7 @@ const en: Dict = {
   // settings
   'set.title': 'Settings', 'set.sub': 'Appearance, language, account, and sync.',
   'set.appearance': 'Appearance', 'set.themeSystem': 'System', 'set.themeSystemHint': 'follow device',
-  'set.themeLight': 'Light', 'set.themeLightHint': 'warm paper', 'set.themeDark': 'Dark', 'set.themeDarkHint': 'deep night',
-  'set.background': 'Background',
-  'bg.nebula': 'Nebula', 'bg.galaxy': 'Galaxy', 'bg.lunar': 'Moon', 'bg.graphite': 'Graphite', 'bg.ops': 'Ops', 'bg.cosmic': 'Cosmic', 'bg.liquid': 'Liquid', 'bg.none': 'None', 'bg.sunrise': 'Sunrise', 'bg.aurora': 'Aurora',
-  'bg.dusk': 'Dusk', 'bg.ember': 'Ember', 'bg.bloom': 'Bloom',
+  'set.themeLight': 'Light', 'set.themeLightHint': 'daylight', 'set.themeDark': 'Dark', 'set.themeDarkHint': 'deep night',
   'set.ai': 'AI assistant',
   'set.aiHint': 'Paste your AI proxy URL to turn on the smart briefing and review drafts. Setup guide in ai-proxy/README.md.',
   'set.video': 'Hero video',
@@ -399,11 +396,13 @@ const en: Dict = {
   'today.dialDone': '{done} of {n} done', 'today.dialToday': 'Today', 'today.nextUp': 'Next',
   // the professional layout (2026-11-29: Vision Pro + Executive)
   'nav.main': 'Main', 'task.titleLbl': 'Task title',
+  'nav.linkedApps': 'Linked apps', 'bar.toLight': 'Switch to light', 'bar.toDark': 'Switch to dark',
   'nav.more': 'More', 'bar.search': 'Search', 'bar.newTask': 'New task', 'today.week': 'Week {n}',
   'kpi.today': 'Today', 'kpi.doneOf': '{pct}% done', 'kpi.focused': '{time} focused',
   'kpi.next': 'Next up', 'kpi.in': 'in {time}', 'kpi.now': 'now', 'kpi.late': 'started', 'kpi.focus': 'Focus', 'kpi.allClear': 'All clear',
   'kpi.nothingLeft': 'Nothing left for today', 'kpi.topTask': 'Top task', 'kpi.anytime': 'Anytime',
   'kpi.streak': 'Streak', 'kpi.bestEver': 'Your best run so far', 'kpi.week': 'Last 7 days', 'kpi.tasksDone': 'tasks done',
+  'kpi.doneToday': 'Done today', 'kpi.focusedLbl': 'Focused', 'kpi.day': 'day', 'kpi.days': 'days', 'kpi.doneWord': 'done', 'kpi.nowCap': 'Now', 'today.left': '{n} left', 'kpi.notStarted': 'Not started', 'kpi.bestN': 'Best: {n}',
   'kpi.up': '{n} more than the 7 days before', 'kpi.down': '{n} fewer than the 7 days before', 'kpi.same': 'Same as the 7 days before',
   'sched.title': 'Schedule', 'sched.colorBy': 'Colour the blocks by', 'sched.c.each': 'Each', 'sched.c.priority': 'Priority', 'sched.c.project': 'Project', 'sched.sum': '{n} blocks · {time} planned', 'sched.sum1': '1 block · {time} planned',
   'sched.empty': 'No time blocks today. Give a task a time and it shows here.', 'sched.now': 'Now',
@@ -489,7 +488,7 @@ const en: Dict = {
 
 const zh: Dict = {
   'nav.today': '今天', 'nav.plan': '规划', 'nav.board': '看板', 'nav.goals': '目标', 'nav.reviews': '回顾',
-  'nav.sketches': '手绘',
+  'nav.sketches': '手绘', 'nav.sketchesShort': '手绘',
   'nav.stats': '统计', 'nav.settings': '设置', 'brand': '规划器',
   'sync.idle': '已同步', 'sync.syncing': '同步中…', 'sync.offline': '离线 — 更改已排队',
   'sync.local': '仅本地', 'sync.error': '同步错误 — 重试中', 'sync.signedOut': '已登出 — 未同步',
@@ -717,10 +716,7 @@ const zh: Dict = {
   'ins.keepChain': '保持连续记录', 'ins.day': '天', 'ins.days': '天',
   'set.title': '设置', 'set.sub': '外观、语言、账户与同步。',
   'set.appearance': '外观', 'set.themeSystem': '跟随系统', 'set.themeSystemHint': '跟随设备',
-  'set.themeLight': '浅色', 'set.themeLightHint': '暖纸', 'set.themeDark': '深色', 'set.themeDarkHint': '深夜',
-  'set.background': '背景',
-  'bg.nebula': '星云', 'bg.galaxy': '银河', 'bg.lunar': '月夜', 'bg.graphite': '石墨', 'bg.ops': '运维', 'bg.cosmic': '星际', 'bg.liquid': '流光', 'bg.none': '无', 'bg.sunrise': '日出', 'bg.aurora': '极光',
-  'bg.dusk': '黄昏', 'bg.ember': '余烬', 'bg.bloom': '花漾',
+  'set.themeLight': '浅色', 'set.themeLightHint': '明亮', 'set.themeDark': '深色', 'set.themeDarkHint': '深夜',
   'set.ai': 'AI 助手',
   'set.aiHint': '粘贴你的 AI 代理网址，即可开启智能简报和回顾草稿。设置指南见 ai-proxy/README.md。',
   'set.video': '首页视频',
@@ -853,11 +849,13 @@ const zh: Dict = {
   'today.dialDone': '完成 {done}/{n}', 'today.dialToday': '今天', 'today.nextUp': '下一个',
   // 专业布局
   'nav.main': '主菜单', 'task.titleLbl': '任务标题',
+  'nav.linkedApps': '关联应用', 'bar.toLight': '切换到浅色', 'bar.toDark': '切换到深色',
   'nav.more': '更多', 'bar.search': '搜索', 'bar.newTask': '新任务', 'today.week': '第 {n} 周',
   'kpi.today': '今天', 'kpi.doneOf': '已完成 {pct}%', 'kpi.focused': '专注 {time}',
   'kpi.next': '下一个', 'kpi.in': '{time} 后', 'kpi.now': '现在', 'kpi.late': '已开始', 'kpi.focus': '专注', 'kpi.allClear': '全部完成',
   'kpi.nothingLeft': '今天没有剩下的任务', 'kpi.topTask': '最重要', 'kpi.anytime': '任意时间',
   'kpi.streak': '连续', 'kpi.bestEver': '目前最好的纪录', 'kpi.week': '最近 7 天', 'kpi.tasksDone': '项完成',
+  'kpi.doneToday': '今日完成', 'kpi.focusedLbl': '专注', 'kpi.day': '天', 'kpi.days': '天', 'kpi.doneWord': '项完成', 'kpi.nowCap': '现在', 'today.left': '剩 {n} 项', 'kpi.notStarted': '尚未开始', 'kpi.bestN': '最佳：{n}',
   'kpi.up': '比之前 7 天多 {n} 项', 'kpi.down': '比之前 7 天少 {n} 项', 'kpi.same': '与之前 7 天相同',
   'sched.title': '日程', 'sched.colorBy': '时段颜色按', 'sched.c.each': '逐个', 'sched.c.priority': '优先级', 'sched.c.project': '项目', 'sched.sum': '{n} 个时段 · 计划 {time}', 'sched.sum1': '1 个时段 · 计划 {time}',
   'sched.empty': '今天没有时段。给任务设定时间，它就会出现在这里。', 'sched.now': '现在',
@@ -964,8 +962,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback((l: Lang) => {
     localStorage.setItem(KEY, l)
     setLangState(l)
-    document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en'
   }, [])
+  // <html lang> follows the saved language from the first render (the :lang(zh) rules, a screen reader's voice)
+  useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en' }, [lang])
   return <Ctx.Provider value={{ lang, setLang, t }}>{children}</Ctx.Provider>
 }
 

@@ -2397,73 +2397,21 @@ button.preview-row:hover .title { color: var(--accent-bright); }
   font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .timer-bar.is-break .tb-clock, .timer-bar.is-break svg { color: var(--ok); }
 
-/* ---- Today's clock (components/HeroClock.tsx): the time big and glowing
-   like focus mode's timer, the music visualizer under it, and today's
-   progress as a slim bar; "Next" beside it ---- */
-/* phones: greeting with the clock on its right, "Next" below; laptops (below):
-   the clock leads, date + greeting + "Next" beside it */
-.hero-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head clock" "next next"; align-items: center; column-gap: 1rem; }
-.hero-head { grid-area: head; min-width: 0; }
-.hero-top .hero-wm, .hero-top .hero-hi { margin-right: 0 !important; }
-/* phones: a little smaller beside the clock, so the greeting takes two lines, not three */
-@media (max-width: 999px) { .hero-top .hero-hi { font-size: 1.5rem; } }
+/* ---- Today's clock (components/Clock.tsx): the time big and glowing, like
+   focus mode's timer ---- */
 .hero-clock { --clk-a: var(--accent-bright); --clk-b: #FFB03A; --clk-c: #FF6FA8; --clk-dot: var(--text-3);
   grid-area: clock; display: grid; justify-items: stretch; min-width: 0; }
 .hc-time { font-family: var(--font-display); font-size: 2.3rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1;
   color: var(--text-1); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hc-time small { font-size: 0.42em; font-weight: 700; letter-spacing: 0; color: var(--text-2); margin-left: 2px; }
-/* the bars' canvas fills a box of its own (absolute): its pixel size can't
-   widen the clock's column — that fed back into its resize, a loop Safari warned about */
-.hc-viz { position: relative; width: 100%; height: 1.75rem; margin-top: 0.45rem; }
-.hc-viz canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.hc-prog { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
-.hc-label { flex: none; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; }
-.hc-bar { flex: 1; min-width: 1.5rem; height: 4px; border-radius: 999px; background: var(--glass-strong); overflow: hidden; }
-/* grows by scaling (the graphics chip), not by width — a width transition
-   re-laid-out the whole header every frame after a tick */
-.hc-bar i { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--clk-a), var(--clk-b), var(--clk-c));
-  transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 0.6s ease; }
-/* what's next — one tap starts focus mode on it */
-.hero-next { grid-area: next; justify-self: start; max-width: 100%; min-width: 0; margin-top: 0.75rem; display: inline-flex; align-items: center; gap: 0.5rem;
-  padding: 0.3rem 0.3rem 0.3rem 0.8rem; border-radius: 999px; border: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--glass-strong) 70%, transparent); color: var(--text-1); font: inherit; font-size: 0.86rem; cursor: pointer; text-align: left; }
-.hero-next:hover { border-color: var(--accent); }
-.hn-k { flex: none; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-bright); }
-.hn-time { flex: none; font-weight: 750; }
-.hn-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-weight: 600; }
-.hn-go { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--grad); color: var(--on-grad); }
-.hn-go svg { margin-left: 2px; }
 @media (min-width: 1000px) {
-  .hero-top { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "clock head" "clock next"; column-gap: 2rem; }
-  .hero-head { align-self: end; }
-  .hero-next { align-self: start; margin-top: 0.85rem; }
   .hero-clock { align-self: center; padding: 0.2rem 0; }
   .hc-time { font-size: 3.4rem; }
-  .hc-viz { height: 2.1rem; margin-top: 0.55rem; }
-  .hc-label { font-size: 0.64rem; }
 }
 
 /* ---- Motivation (2026-11-18): the day streak, why a goal matters, goal
    pace, "no next step", goals moving after a tick (components/Toaster.tsx),
    the day's card (components/DayDone.tsx), copying a task ---- */
-/* Today's header: "Next" and the day streak share a row */
-.hero-acts { grid-area: next; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; margin-top: 0.75rem; }
-.hero-acts .hero-next { margin-top: 0; }
-@media (min-width: 1000px) { .hero-acts { align-self: start; margin-top: 0.85rem; } }
-.hero-streak { display: inline-flex; align-items: center; gap: 0.38rem; min-width: 0; max-width: 100%; min-height: 2.35rem; box-sizing: border-box;
-  padding: 0.3rem 0.9rem 0.3rem 0.65rem; border-radius: 999px; border: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--glass-strong) 70%, transparent); font-size: 0.86rem; white-space: nowrap; }
-.hs-fire { flex: none; color: var(--flame); filter: drop-shadow(0 0 5px rgba(255, 140, 50, 0.6)); }
-.hs-n { font-family: var(--font-display); font-size: 1.12rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1; color: var(--text-1); }
-.hs-l { color: var(--text-2); font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
-.hs-sub { color: var(--text-3); font-size: 0.76rem; font-weight: 650; }
-.hero-streak.lit { border-color: rgba(255, 150, 70, 0.55); box-shadow: 0 0 20px -6px rgba(255, 130, 50, 0.65); }
-.hero-streak.risk { border-color: color-mix(in srgb, var(--amber) 65%, transparent); }
-.hero-streak.risk .hs-sub { color: color-mix(in srgb, var(--amber) 70%, var(--text-1)); }
-.hero-streak.zero .hs-fire { filter: grayscale(1); opacity: 0.55; }
-:root[data-bg='cosmic'] .hs-n { background: linear-gradient(180deg, #FFF1C9 0%, #FFB54D 50%, #FF6A5C 100%); -webkit-background-clip: text; background-clip: text;
-  color: transparent; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 8px rgba(255, 140, 60, 0.45)); }
-:root[data-lunar] .hs-n { background: linear-gradient(180deg, #FFFFFF, #C9CED8); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.35)); }
 
 /* a goal's reason: under the top task, and on its goal card */
 .twhy, .goal-why { display: flex; align-items: baseline; gap: 0.45rem; min-width: 0; }

@@ -1,7 +1,8 @@
 // At rest — nothing touched for a while, or the window in the background — the
 // decorative endless animations (the turning colour edges, pulsing dots, the
 // chart's ping, a nudging button) pause where they are; any pointer move, tap,
-// key, wheel or scroll brings them back at once (glass.css, :root[data-rest]).
+// key, wheel or scroll brings them back at once (:root[data-rest]; with Lumen,
+// lumen-planner.css pauses the sync dot's ping and the laptop's star drift).
 //
 // Why: while any of them runs, the browser redraws the whole screen 60 times a
 // second — and re-blurs every glass panel — so the app just sitting open kept

@@ -1,0 +1,750 @@
+/* ======================================================================
+   Lumen for the Planner (2026-12-24; the owner's pick, Ion accent; design:
+   .claude/team/review/mock/hightech/README.md). Loaded last. The shared
+   tokens, components and shell are in styles/lumen/ (byte copies, sha1
+   checked by `npm run test:lumen`); this file gives the Planner's own
+   markup that look. Rules kept here:
+   - only transform and opacity animate; nothing loops at rest (a ping on
+     the sync dot, stars drifting on laptops — both pause at rest and stop
+     with reduced motion);
+   - blur only on the bars, sheets and toasts (at most 2 on screen);
+   - every tap 44px on touch screens, every text 12px or more;
+   - text only in the token colours measured at 4.5:1 or more;
+   - state never by colour alone (a shape or a word with it).
+   ====================================================================== */
+
+/* ---------------------------------------------------------------------
+   0. Shared class names: the Lumen layer's properties that would leak
+      onto the Planner's own elements of the same name. They sit in their own
+      cascade layer, just above `lumen` (lumen-layer.css is imported first, so
+      `lumen` is the first layer): they beat the Lumen rules they reset, and
+      every unlayered Planner rule still beats them (the heatmap days keep
+      app.css's 3px corners; the legend squares keep their size).
+   --------------------------------------------------------------------- */
+@layer lumen-guard {
+  .row { position: static; min-height: 0; padding: 0; border-radius: 0; background: none; border: 0; align-items: normal; transition: none; }
+  .row:hover { background: none; }
+  .sheet { position: relative; z-index: auto; }
+  .toast { left: auto; z-index: auto; transform: none; }
+  .goal-card .top { min-height: 0; }
+  .field { display: block; padding: 0; border-bottom: 0; gap: normal; }
+  .list { display: block; gap: normal; }
+  .hit { display: revert; min-height: 0; padding: 0; border-radius: 0; gap: normal; }
+  .greet { display: block; margin: 0; }
+  .ai { overflow: visible; }
+}
+
+/* the Planner's own surface for the bars that float over text (tab bar, phone
+   sheets): nearly opaque, so page text never shows through where a browser
+   draws no blur (WebKit) */
+:root, [data-theme='dark'] { --surface-bar: rgb(10 16 28 / .98); }
+[data-theme='light'] { --surface-bar: rgb(250 252 255 / .985); }
+
+/* ---------------------------------------------------------------------
+   1. The stage and the page
+   --------------------------------------------------------------------- */
+html, body { background: var(--bg); }
+body { color: var(--text-1); }
+.stage { z-index: -1; }
+/* at rest (lib/rest.ts): the few endless animations pause where they are */
+:root[data-rest] .live::after, :root[data-rest] .stage::after { animation-play-state: paused; }
+::selection { background: rgb(var(--accent-rgb) / .3); }
+
+/* ---------------------------------------------------------------------
+   2. The shell: rail + top bar (laptops, from 1000px), top row + tab bar
+      with the + inside it (phones and tablets)
+   --------------------------------------------------------------------- */
+.shell { display: block; min-height: 100dvh; position: relative; }
+.shell-main { position: relative; max-width: none; margin: 0; padding: 10px 16px calc(104px + env(safe-area-inset-bottom)); }
+@media (max-width: 370px) { .shell-main { padding-left: 12px; padding-right: 12px; } }
+
+/* the rail */
+.nav-rail { display: none; }
+@media (min-width: 1000px) {
+  .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+  .nav-rail { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100dvh; min-width: 0;
+    padding: 18px 14px; border-right: 1px solid var(--line); overflow-y: auto;
+    background: linear-gradient(180deg, rgb(var(--accent-rgb) / .045), transparent 40%); }
+  .shell-main { grid-column: 2; grid-row: 1; min-width: 0; width: 100%; padding: 0 24px 40px; }
+  .shell-main > :not(.app-bar) { max-width: 1400px; }
+}
+.nav-rail .brand { display: flex; align-items: center; gap: 10px; margin: 0; padding: 4px 8px 18px; font: 700 19px/1 var(--font-display); letter-spacing: -.02em; color: var(--text-1); }
+.nav-rail .brand .mk { width: 30px; height: 30px; flex: none; color: var(--accent); filter: drop-shadow(0 0 6px var(--accent-glow)); }
+.nav-rail .nav-link { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px;
+  color: var(--text-2); font: 600 14px/1.2 var(--font-text); text-decoration: none; transition: background var(--t-state), color var(--t-state); }
+.nav-rail .nav-link .ico { opacity: 1; display: inline-grid; place-items: center; }
+.nav-rail .nav-link .ico svg { width: 19px; height: 19px; }
+.nav-rail .nav-link:hover { background: var(--well); color: var(--text-1); }
+.nav-rail .nav-link.active { background: var(--accent-soft); color: var(--text-1); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.nav-rail .nav-link.active::before { content: ''; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: var(--glow-sm); }
+.nav-rail .nav-link.active .ico { color: var(--accent-text); }
+.nav-rail .foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 16px; }
+.linked-apps { display: flex; flex-direction: column; gap: 2px; }
+.linked-apps .la-h { margin: 0 12px 6px; }
+.la-item { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 12px; color: var(--text-2); font: 600 13px/1.2 var(--font-text); text-decoration: none; }
+.la-item:hover { background: var(--well); color: var(--text-1); }
+.la-ico { width: 20px; text-align: center; font-size: 15px; }
+.la-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.la-ext { color: var(--text-3); flex: none; }
+
+/* the sync line: a dot (a shape: ● live, ● steady) and the state in words */
+.sync-line { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: 10px; color: var(--text-2); font: 600 12px/1.3 var(--font-text); text-decoration: none; }
+.sync-line:hover { color: var(--text-1); }
+.sync-line .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+.sync-line:is(.error, .signed-out, .other-account) .dot { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+.sync-line.syncing .dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* the top bar (laptops) */
+.app-bar { display: none; }
+@media (min-width: 1000px) {
+  .app-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; height: 64px; margin: 0 -24px 6px; padding: 0 24px;
+    border-bottom: 1px solid var(--line); background: transparent; transition: background var(--t-state); }
+  /* frosted once the page moves under it (the one blurred bar on a laptop) */
+  .app-bar.scrolled { background: var(--surface-3); -webkit-backdrop-filter: blur(var(--blur-bar)) saturate(140%); backdrop-filter: blur(var(--blur-bar)) saturate(140%); }
+  .app-bar .find { flex: 1; max-width: 560px; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 14px; border-radius: var(--r-pill);
+    background: var(--well); border: 1px solid var(--line); color: var(--text-3); font: 500 14px/1 var(--font-text); cursor: pointer; text-align: left; }
+  .app-bar .find:hover { border-color: var(--accent-line); color: var(--text-2); }
+  .app-bar .find .ab-l { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app-bar .find .kbd { margin-left: auto; }
+  .app-bar .sp { flex: 1; }
+  .app-bar .ab-new { min-height: 40px; }
+}
+
+/* the top row (phones and tablets): the date, the sync line, the clock in its own column, search */
+.top-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 48px; margin: 0 0 4px; padding-top: env(safe-area-inset-top); }
+.top-row .when { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.top-row .when .lbl { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-row .sync-line { padding: 0; min-height: 24px; max-width: 100%; }
+.top-row .sync-line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-row .top-clock { font: 700 22px/1 var(--font-display); letter-spacing: -.02em; color: var(--text-1); padding: 0 4px; white-space: nowrap; }
+.top-row .search-mobile { position: relative; inset: auto; z-index: auto; }
+@media (min-width: 1000px) { .top-row { display: none; } }
+.icon-btn { cursor: pointer; }
+@media (pointer: coarse) { .icon-btn { width: var(--tap); height: var(--tap); } }
+
+/* the tab bar (phones and tablets): four pages, More, and New task inside it */
+.nav-bottom { position: fixed; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); top: auto; z-index: 30;
+  display: flex; align-items: stretch; justify-content: flex-start; gap: 0; height: 66px; padding: 5px; border-radius: 24px;
+  border: 1px solid var(--line-strong); box-shadow: var(--e3); background: var(--surface-bar); }
+.nav-bottom .nav-link, .nav-bottom .more-tab { position: relative; flex: 1; min-width: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 0 2px; border: 0; border-radius: 18px; background: transparent; color: var(--text-2); font: 600 12px/1 var(--font-text); text-decoration: none; cursor: pointer; }
+.nav-bottom .nav-link > span:not(.ico) { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-bottom .nav-link .ico { opacity: 1; display: grid; place-items: center; transition: transform var(--t-press) var(--ease-out); }
+.nav-bottom .nav-link .ico svg { width: 22px; height: 22px; }
+.nav-bottom .nav-link:active .ico { transform: translateY(1px); }
+.nav-bottom .nav-link.active { color: var(--text-1); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); font-weight: 650; }
+.nav-bottom .nav-link.active::before { content: none; }
+.nav-bottom .nav-link.active .ico { color: var(--accent-text); transform: none; }
+.nav-bottom .tab-add { flex: 0 0 56px; display: grid; place-items: center; margin-left: 4px; border: 0; border-radius: 18px; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 24px -8px var(--accent-glow); }
+.nav-bottom .tab-add:active { transform: translateY(1px); }
+@media (max-width: 359px) { .nav-bottom .tab-add { flex-basis: 48px; } .nav-bottom .nav-link, .nav-bottom .more-tab { font-size: 12px; } }
+@media (min-width: 1000px) { .nav-bottom { display: none; } }
+
+/* More: the rest of the pages and the linked apps, a sheet over the tab bar */
+.more-scrim { position: fixed; inset: 0; z-index: 28; background: var(--scrim); }
+.more-menu { position: fixed; z-index: 29; right: 10px; left: auto; bottom: calc(86px + max(10px, env(safe-area-inset-bottom)) - 10px); width: min(300px, calc(100vw - 20px));
+  max-height: calc(100dvh - 120px); overflow-y: auto; padding: 6px; border-radius: var(--r-xl); background: var(--surface-3); border: 1px solid var(--line-strong);
+  box-shadow: var(--e3); -webkit-backdrop-filter: blur(var(--blur-sheet)) saturate(140%); backdrop-filter: blur(var(--blur-sheet)) saturate(140%); }
+.more-item { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 14px; border-radius: 16px; color: var(--text-1); font: 600 15px/1.2 var(--font-text); text-decoration: none; }
+.more-item .ico { display: grid; place-items: center; color: var(--text-2); }
+.more-item:hover { background: var(--well); }
+.more-item.active { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.more-item.active .ico { color: var(--accent-text); }
+.more-menu .linked-apps { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.more-menu .la-item { min-height: 48px; font-size: 15px; color: var(--text-1); }
+@media (min-width: 1000px) { .more-menu, .more-scrim { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .more-menu { animation: lm-up var(--t-enter) var(--ease-spring) both; }
+}
+
+/* bars at the top of the page: the demo / signed-out line, an update, a reminder, the timer */
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 0 10px; padding: 8px 8px 8px 14px;
+  border-radius: var(--r-md); background: var(--surface-1); border: 1px solid var(--accent-line); color: var(--text-1); font: 600 13px/1.4 var(--font-text); box-shadow: var(--e1); }
+.update-bar > span { flex: 1 1 200px; min-width: 0; }
+.update-bar .btn { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.update-bar.warn-bar { background: var(--surface-1); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+@media (pointer: coarse) { .update-bar .btn { min-height: var(--tap); } }
+@media (min-width: 1000px) { .update-bar { margin-top: 12px; } }
+.timer-bar { background: var(--surface-1); border: 1px solid var(--accent-line); border-radius: var(--r-md); box-shadow: var(--e2); }
+.rem-banner { background: var(--surface-1); border: 1px solid var(--accent-line); border-radius: var(--r-md); box-shadow: var(--e1); }
+
+/* ---------------------------------------------------------------------
+   3. Page titles and section headers
+   --------------------------------------------------------------------- */
+.greet, .page-head { margin: 6px 0 14px; }
+.greet h1, .page-head h1 { font: var(--fw-display) var(--fs-h1)/var(--lh-h1) var(--font-display); letter-spacing: -.025em; color: var(--text-1); overflow-wrap: anywhere; }
+.greet .sub, .page-head .sub { margin-top: 4px; font: 500 var(--fs-meta)/var(--lh-meta) var(--font-text); color: var(--text-2); }
+@media (min-width: 1000px) {
+  .greet, .page-head { margin: 14px 0 16px; }
+  .greet h1, .page-head h1 { font-size: 38px; line-height: 1.04; letter-spacing: -.035em; }
+}
+.section-h { display: flex; align-items: center; gap: 10px; margin: 20px 2px 10px; font: 650 var(--fs-h2)/var(--lh-h2) var(--font-display); letter-spacing: -.015em;
+  text-transform: none; color: var(--text-1); }
+.section-h::before { content: none; }
+.section-h .sec-sum { font: 600 12px/1.2 var(--font-data); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--text-3); }
+:lang(zh) .section-h .sec-sum { font-family: var(--font-text); letter-spacing: .02em; text-transform: none; }
+
+/* ---------------------------------------------------------------------
+   4. Controls
+   --------------------------------------------------------------------- */
+/* the task sheet's priority: the cards' shapes and colours (▲ High in warn, ● Medium, ○ Low) */
+.prio-seg .prio::before { width: auto; height: auto; border-radius: 0; background: none; color: var(--c); font-size: 12px; line-height: 1; }
+.prio-seg .p1 { --c: var(--warn); }
+.prio-seg .p1::before { content: '▲'; }
+.prio-seg .p3 { --c: var(--text-2); }
+.prio-seg .p3::before { content: '●'; }
+.prio-seg .p5 { --c: var(--text-3); }
+.prio-seg .p5::before { content: '○'; }
+/* segmented controls (views, Week / Month, Cards / Map…) */
+.view-seg, .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--well); border: 1px solid var(--line); }
+.view-seg button, .seg > button, .seg-btn { position: relative; min-height: 34px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: transparent;
+  color: var(--text-2); font: 600 13px/1.2 var(--font-text); cursor: pointer; box-shadow: none; transition: background var(--t-state), color var(--t-state); }
+.view-seg button:hover, .seg > button:hover { color: var(--text-1); }
+.view-seg button.on, .view-seg button[aria-checked='true'], .seg-btn.on, .seg > button.on, .seg > button[aria-pressed='true'] {
+  background: var(--surface-2); color: var(--text-1); box-shadow: 0 0 0 1px var(--accent-line); }
+@media (pointer: coarse) {
+  .view-seg button, .seg > button, .seg-btn { min-height: 38px; min-width: 44px; }
+  .view-seg button::after, .seg > button::after, .seg-btn::after { content: ''; position: absolute; left: -1px; right: -1px; top: -4px; bottom: -4px; width: auto; height: auto; transform: none; }
+}
+/* the two-line segmented choices (Settings: theme, language…) */
+.seg-btn:has(> b) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 12px; border-radius: var(--r-md); }
+.seg-btn b { font-size: 14px; font-weight: 650; }
+.seg-btn span { font-size: 12px; color: var(--text-3); }
+.seg:has(> .seg-btn > b) { display: flex; border-radius: var(--r-md); }
+.seg:has(> .seg-btn > b) > .seg-btn { flex: 1; }
+
+/* fields */
+input[type='text'], input[type='search'], input[type='email'], input[type='password'], input[type='number'], input[type='url'], input[type='date'], input[type='time'], textarea, select {
+  accent-color: var(--accent); }
+.sheet input[type='text'], .task-title-field, .field-input, textarea.notes, .sheet textarea, .sheet select, input.inp, .inp {
+  background: var(--well); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text-1); }
+.sheet input[type='text']:focus, .task-title-field:focus, .sheet textarea:focus, .sheet select:focus { outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+::placeholder { color: var(--text-3); opacity: 1; }
+
+/* the tick: a 24px box, 44px to tap (::after), Ion when done, the ✓ always there */
+.check { width: 24px; height: 24px; border-radius: 8px; border: 1.75px solid var(--text-3); background: transparent; color: transparent; font-size: 13px; }
+.check:hover { border-color: var(--accent); }
+.check.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); animation: none; }
+.check.on::before { display: none; }
+.check:active { transform: translateY(1px); }
+.check::after { content: ''; position: absolute; inset: auto; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+
+/* chips and badges */
+.chip { background: var(--accent-soft); color: var(--accent-text); }
+.tchip { font-size: 12px; font-weight: 600; padding: 2px 8px; background: var(--well) !important; color: var(--text-2) !important; border: 1px solid var(--line); }
+/* Brief and Knowledge badges: 12px (were 0.64rem), shape + word */
+.tbrief { gap: 4px; height: 22px; padding: 0 8px; font: 600 12px/1 var(--font-text); color: var(--text-2); background: var(--well); border: 1px solid var(--line); }
+.tbrief.tkb { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-line); }
+.kbd { font: 600 12px/1 var(--font-data); }
+
+/* ---------------------------------------------------------------------
+   5. Today
+   --------------------------------------------------------------------- */
+.today-grid { display: flex; flex-direction: column; gap: 0; }
+.today-main, .today-side { display: flex; flex-direction: column; min-width: 0; }
+.today-side { gap: 0; }
+@media (max-width: 999px) {
+  /* phones: the HUD, then the tasks, then the command bar and the rest */
+  .today-main > .hud-panel { order: 1; }
+  .today-main > .ga-tasks { order: 2; }
+  .today-main > .ga-ask { order: 3; margin-top: 16px; }
+  .today-main > .ga-rem { order: 4; margin-top: 12px; }
+  .today-side > * { margin-top: 18px; }
+  .today-side > .ga-sched > .section-h:first-child { margin-top: 0; }
+}
+@media (min-width: 1000px) {
+  .today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 372px; grid-template-areas: "hero hero" "main side"; gap: 0 16px; align-items: start; }
+  .today-hero { grid-area: hero; }
+  .today-main { grid-area: main; gap: 12px; }
+  .today-side { grid-area: side; gap: 16px; }
+  .today-side > .ga-sched > .section-h:first-child { margin-top: 0; }
+  .today-main > .ga-tasks > .section-h:first-child { margin-top: 4px; }
+}
+@media (min-width: 1000px) and (max-width: 1199px) { .today-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+/* the greeting row: the date as a label, the greeting, the big clock in its own column (laptops) */
+.today-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 6px 0 12px; }
+.today-hero .th-text { min-width: 0; }
+.today-hero .th-date { display: none; margin-bottom: 6px; }
+.today-hero .hero-hi { margin: 0; font: var(--fw-display) var(--fs-h1)/var(--lh-h1) var(--font-display); letter-spacing: -.025em; color: var(--text-1); overflow-wrap: break-word; text-wrap: balance; }
+.today-hero .bigclock { display: none; }
+@media (max-width: 359px) { .today-hero .hero-hi { font-size: 26px; } }
+@media (min-width: 1000px) {
+  .today-hero { margin: 14px 0 14px; }
+  .today-hero .th-date { display: block; }
+  .today-hero .hero-hi { font-size: 38px; line-height: 1.04; letter-spacing: -.035em; }
+  .today-hero .bigclock { display: block; flex: none; text-align: right; }
+  .today-hero .bigclock .clock { font: 700 44px/1 var(--font-display); letter-spacing: -.035em; color: var(--text-1); }
+}
+
+/* the day HUD: one raised panel, its numbers in cells, the briefing as its AI line */
+.hud-panel { padding: 0; background: var(--surface-2); border-color: transparent; box-shadow: var(--e2); overflow: hidden; }
+.hud-panel .hud { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; padding: 12px 6px 12px 12px; }
+.hud-panel .cell { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 0 12px; border-left: 1px solid var(--line); }
+.hud-panel .cell.c-done { flex-direction: row; align-items: center; gap: 12px; padding-left: 0; border-left: 0; }
+.hud-panel .cell-txt { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.hud-panel .c-done .lbl { max-width: 72px; }
+.hud-panel .v { font: 700 20px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text-1); white-space: nowrap; }
+.hud-panel .v small { margin-left: 3px; font: 600 13px/1 var(--font-text); letter-spacing: 0; color: var(--text-3); }
+.hud-panel .meta { font: 500 12px/1.3 var(--font-text); color: var(--text-2); overflow-wrap: anywhere; }
+.hud-panel .meta.up b { color: var(--ok); } .hud-panel .meta.down b { color: var(--bad); }
+.hud-panel .c-streak.risk .meta { color: var(--warn); font-weight: 650; }
+.hud-panel .st-flame { color: var(--warn); }
+.hud-panel .ring b { font-size: 15px; }
+.hud-panel .days { display: flex; gap: 3px; height: 14px; align-items: flex-end; }
+.hud-panel .days i { width: 6px; height: 100%; border-radius: 2px; background: var(--bar-off); }
+.hud-panel .days i.hit { background: rgb(var(--accent-rgb) / .6); }
+.hud-panel .days i.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.hud-panel .days i.today.hit { background: var(--accent); box-shadow: var(--glow-sm); }
+.hud-panel .cell.wk { display: none; }
+.hud-panel .spark { height: 22px; }
+.hud-panel .hud-ai { display: grid; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--line); margin: 0; background: none; border-radius: 0; }
+.hud-panel .ai-top { display: flex; align-items: center; gap: 8px; }
+.hud-panel .brief-refresh { margin-left: auto; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--well); color: var(--text-2); cursor: pointer; }
+.hud-panel .brief-refresh:hover { color: var(--text-1); border-color: var(--accent-line); }
+@media (pointer: coarse) { .hud-panel .brief-refresh { width: 44px; height: 44px; } }
+.hud-panel .bt { margin: 0; font: 400 14px/1.45 var(--font-text); color: var(--text-1); max-height: none; }
+.tw-caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: transparent; }
+.tw-caret.on { background: var(--accent); }
+@media (max-width: 999px) {
+  /* phones: three lines of briefing at most, so the tasks start on the first screen */
+  .hud-panel .bt .tw-box { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .hud-panel .bt .tw-box > .tw-ghost { display: none; }
+}
+@media (max-width: 370px) {
+  .hud-panel .hud { padding-right: 4px; }
+  .hud-panel .cell { padding: 0 8px; }
+  .hud-panel .c-done { gap: 9px; }
+  .hud-panel .c-done .ring { --size: 56px !important; }
+  .hud-panel .v { font-size: 18px; }
+}
+@media (min-width: 1000px) {
+  .hud-panel .hud { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); padding: 14px 8px 14px 16px; }
+  .hud-panel .cell.wk { display: flex; }
+  .hud-panel .v { font-size: 26px; }
+  .hud-panel .c-done .lbl { max-width: none; }
+  .hud-panel .hud-ai { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; }
+  .hud-panel .ai-top { flex: none; padding-top: 1px; }
+  .hud-panel .bt { flex: 1; min-width: 0; }
+  .hud-panel .brief-refresh { order: 3; margin-left: 0; }
+}
+
+/* the command bar */
+.ga-ask .ask { margin: 0; }
+.ask-bar { min-height: 52px; padding: 4px 4px 4px 14px; border-radius: var(--r-pill); background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--e1); }
+.ask-bar:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ask-spark { color: var(--accent-text); }
+.ask-bar input { font-size: 15px; }
+.ask-go { width: 44px; height: 44px; background: var(--accent); color: var(--accent-ink); }
+.ask-go:disabled { background: var(--well); color: var(--text-3); opacity: 1; }
+.ask-chips button { min-height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font: 600 13px/1 var(--font-text); }
+.ask-chips button:hover { border-color: var(--accent-line); color: var(--text-1); }
+.ask-answer { background: var(--surface-1); border: 1px solid var(--accent-line); border-radius: var(--r-lg); box-shadow: var(--e1); }
+.ask-who { color: var(--accent-text); font: 600 12px/1.2 var(--font-data); letter-spacing: var(--ls-label); text-transform: uppercase; }
+@media (max-width: 999px) {
+  .ask-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
+  .ask-chips button { flex: none; }
+}
+
+/* the tasks header */
+.tasks-h { flex-wrap: wrap; row-gap: 8px; margin-top: 18px; }
+.tasks-h .th-t { margin-right: 0; }
+.tasks-h .th-left { align-self: baseline; margin-top: 4px; }
+.tasks-h .view-seg { order: 3; margin-left: auto; }
+.tasks-h .sec-sum { display: none; }
+@media (max-width: 639px) { .tasks-h .view-seg { flex-basis: 100%; display: flex; } .tasks-h .view-seg button { flex: 1; } }
+.task-tools { margin: 0 0 10px; }
+.task-tools-hint { font-size: 13px; color: var(--text-2); }
+
+/* the list: rows in one panel (the By time and My order views), the Now card first */
+.task-panel { padding: 0; margin: 0; overflow: visible; background: transparent; border: 0; box-shadow: none; }
+.task-panel .tstack, .pgroup .tstack { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.tcard { gap: 12px; min-height: 56px; padding: 8px 12px 8px 10px; border-radius: var(--r-md); background: var(--surface-1); border: 1px solid var(--line); box-shadow: none; overflow: hidden;
+  transition: background var(--t-state), border-color var(--t-state); }
+.tcard:hover { border-color: var(--line-strong); }
+.tcard .acc { width: 3px; left: 0; top: 10px; bottom: 10px; height: auto; border-radius: 0 3px 3px 0; }
+.tcard .ttitle { font: 600 var(--fs-title)/var(--lh-title) var(--font-text); color: var(--text-1); -webkit-line-clamp: unset; display: block; overflow: visible; overflow-wrap: anywhere; }
+.tcard .tbody:hover .ttitle { color: var(--text-1); text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
+.tcard .ttitle.done { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-3); }
+.tcard .tmeta { gap: 4px 8px; margin-top: 4px; font-size: 13px; color: var(--text-2); }
+.tcard .ttime { order: -1; flex: none; width: 46px; font: 600 13px/1.2 var(--font-data); color: var(--text-2); font-style: normal; opacity: 1; text-align: left; white-space: normal; }
+.tcard .ttime .tend { display: block; color: var(--text-3); font-size: 12px; }
+.tcard .ttime.faint { font-size: 12px; color: var(--text-3); }
+.tcard .ttime-m { font: 600 13px/1.2 var(--font-data); color: var(--text-2); }
+.tcard .tstar { color: var(--warn); }
+.tcard .tspent, .tcard .tsteps { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.tcard .tspent.over { color: var(--bad); }
+.tcard .twhy { font-size: 13px; color: var(--text-2); }
+.tcard .ttimer { height: 34px; min-width: 34px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--well); color: var(--text-2); }
+.tcard .ttimer:hover { color: var(--accent-text); border-color: var(--accent-line); }
+.tcard .ttimer.on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-line); }
+.tcard.mit { background: linear-gradient(90deg, rgb(var(--accent-rgb) / .08), transparent 60%), var(--surface-1); }
+.tcard.timing { border-color: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line), 0 10px 30px -18px var(--accent-glow); }
+.tcard .drag-grip { color: var(--text-3); }
+.task-panel .drag-grip.off { display: none; }
+@media (max-width: 560px) {
+  /* phones: the time keeps its column (Lumen rows), the second time in the meta line goes */
+  .tcard .ttime { display: block; width: 42px; }
+  .tcard .ttime-m { display: none; }
+}
+/* the Now card: raised, an Ion edge and HUD corners, its kicker over the title */
+.tcard.tcard-now { min-height: 96px; padding: 14px 14px 14px 12px; background: var(--surface-2); border-color: transparent; box-shadow: var(--e2); }
+.tcard.tcard-now::before { content: ''; position: absolute; inset: 8px; pointer-events: none; opacity: .8;
+  background:
+    linear-gradient(var(--accent) 0 0) 0 0 / 12px 1.5px, linear-gradient(var(--accent) 0 0) 0 0 / 1.5px 12px,
+    linear-gradient(var(--accent) 0 0) 100% 0 / 12px 1.5px, linear-gradient(var(--accent) 0 0) 100% 0 / 1.5px 12px,
+    linear-gradient(var(--accent) 0 0) 0 100% / 12px 1.5px, linear-gradient(var(--accent) 0 0) 0 100% / 1.5px 12px,
+    linear-gradient(var(--accent) 0 0) 100% 100% / 12px 1.5px, linear-gradient(var(--accent) 0 0) 100% 100% / 1.5px 12px;
+  background-repeat: no-repeat; }
+.tcard.tcard-now .acc { display: none; }
+.tcard.tcard-now .ttime { display: none; }
+.tcard.tcard-now .ttime-m { display: none; }
+.tcard.tcard-now .tkick { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 600 12px/1.2 var(--font-data); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--accent-text); }
+:lang(zh) .tcard.tcard-now .tkick { font-family: var(--font-text); letter-spacing: .02em; }
+.tcard.tcard-now .ttitle { font: 650 18px/1.25 var(--font-display); letter-spacing: -.01em; }
+.tcard.tcard-now .ttimer { width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--accent-text); flex-direction: column; gap: 2px; font-size: 12px; position: relative; }
+.tcard.tcard-now .ttimer::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--accent) 100%, var(--ring-off) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px)), repeating-conic-gradient(#000 0 3.4deg, transparent 0 6deg);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px)), repeating-conic-gradient(#000 0 3.4deg, transparent 0 6deg);
+  mask-composite: intersect; opacity: .55; }
+.tcard.tcard-now .ttimer.on::before { opacity: 1; filter: drop-shadow(0 0 5px var(--accent-glow)); }
+.tcard.tcard-now .ttimer svg { width: 16px; height: 16px; }
+.tcard.tcard-now .ttimer .num { font: 700 12px/1 var(--font-display); color: var(--text-1); }
+
+/* priority groups */
+.pgroup { margin-bottom: 12px; }
+.pgroup-h { display: flex; align-items: center; gap: 8px; margin: 0 2px 8px; font: 600 12px/1.2 var(--font-data); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--text-2); }
+.pgroup-h i { width: 8px; height: 8px; border-radius: 2px; }
+.pgroup-empty { min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: var(--r-md); border: 1px dashed var(--line-strong); color: var(--text-3); font-size: 13px; }
+.prio-move button { min-width: 32px; min-height: 22px; border-radius: 8px; border: 1px solid var(--line); background: var(--well); color: var(--text-2); }
+
+/* overdue, the evening wrap-up, reminders */
+.overdue-card, .wrap-card, .reminder-banner { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: none; margin-bottom: 10px; }
+.overdue-card { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.overdue-lbl { font: 650 14px/1.2 var(--font-text); color: var(--text-1); }
+.overdue-lbl .ov-mark { color: var(--warn); font-size: 12px; }
+.overdue-lbl b { font-size: 12px; color: var(--bad); background: var(--bad-soft); }
+/* phones: one row (the label and Review); Move all comes with the opened list */
+@media (max-width: 479px) { .overdue-card:not(:has(.overdue-row)) .overdue-all { display: none; } }
+.overdue-old { font-size: 12px; color: var(--text-3); }
+.overdue-h .btn { min-height: 36px; padding: 0 12px; font-size: 13px; }
+@media (pointer: coarse) { .overdue-h .btn { min-height: var(--tap); } }
+.reminder-banner .lbl { color: var(--text-2); }
+.reminder-tag { font-size: 12px; }
+.ptm-open { min-height: 40px; margin: 12px auto 0; padding: 0 16px; border-radius: var(--r-pill); border: 1px dashed var(--line-strong); color: var(--text-2); font: 600 13px/1 var(--font-text); background: transparent; }
+@media (pointer: coarse) { .ptm-open { min-height: var(--tap); } }
+.empty-cta { text-align: center; }
+.empty-cta p { color: var(--text-2); }
+
+/* the Today video slot (the player floats over it) */
+.today-side > .hero-video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); background: var(--surface-1); box-shadow: var(--e1); }
+
+/* the schedule */
+.sched-sh { margin-top: 0; }
+.sched-card { padding: 12px 14px 14px; background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--e1); }
+.sched-h { font: 600 12px/1.3 var(--font-data); letter-spacing: .04em; color: var(--text-2); }
+.sched-hr { border-top-color: var(--line); }
+.sched-hr span { font: 600 12px/1 var(--font-data); color: var(--text-3); }
+.sched-blk { border-radius: 8px; color: var(--text-1); z-index: 3;
+  background: linear-gradient(color-mix(in srgb, var(--c) 22%, transparent), color-mix(in srgb, var(--c) 22%, transparent)), var(--bg); }
+.sched-blk:hover { background: linear-gradient(color-mix(in srgb, var(--c) 34%, transparent), color-mix(in srgb, var(--c) 34%, transparent)), var(--bg); }
+.sched-blk.now { box-shadow: inset 3px 0 0 var(--c), 0 0 0 1px var(--accent), 0 0 16px -2px var(--accent-glow); }
+.sched-now { background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); height: 2px; }
+.sched-now b { background: var(--accent); color: var(--accent-ink); font: 700 12px/1 var(--font-text); padding: 3px 5px; border-radius: 6px; top: -9px; }
+.sched-empty { font-size: 14px; color: var(--text-2); }
+.sched-color button { font-size: 12px !important; }
+
+/* habits and the year goal */
+.ga-split { gap: 16px; }
+@media (min-width: 1000px) { .today-side .ga-split { grid-template-columns: minmax(0, 1fr); } .today-side .ga-split > .hcx, .today-side .ga-split .ins-card-list { height: auto; min-height: 0; } }
+.hcx, .ins-card-list { background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--e1); }
+
+/* ---------------------------------------------------------------------
+   the light that follows the pointer (lib/lumenLight.ts): only the panel
+   under it repaints, only while the pointer moves
+   --------------------------------------------------------------------- */
+@property --mx { syntax: '<length-percentage>'; inherits: false; initial-value: 50%; }
+@property --my { syntax: '<length-percentage>'; inherits: false; initial-value: -200px; }
+.panel::before, .panel::after { --mx: inherit; --my: inherit; }
+.card.is-lit { border-color: var(--accent-line); background-image: radial-gradient(320px circle at var(--mx, 50%) var(--my, -200px), rgb(var(--accent-rgb) / .08), transparent 62%); }
+
+/* ---------------------------------------------------------------------
+   5b. Today: the older Today looks' leftovers in app.css (gradient and
+       shimmering title, glinting section heads, the warm briefing box,
+       a blinking caret) — Lumen is still at rest
+   --------------------------------------------------------------------- */
+.today-hero .hero-hi { background: none; -webkit-text-fill-color: currentColor; color: var(--text-1); animation: none; filter: none; }
+.today-grid .section-h { font-family: var(--font-display); letter-spacing: -.015em; }
+.today-grid .section-h::before, .today-grid .section-h::after { content: none; animation: none; }
+.hud-panel .hero-brief { background: none; border: 0; border-top: 1px solid var(--line); box-shadow: none; animation: none; margin: 0; }
+.hud-panel .hero-brief .bl { font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+.hud-panel .hero-brief .bl::after { content: none; }
+.hud-panel .hero-brief .bt { color: var(--text-1); min-height: 1.45em; }
+.brief-refresh { color: var(--text-2); }
+.tw-caret, .tw-caret:not(.on) { animation: none; opacity: 1; }
+.tw-caret:not(.on) { display: none; }
+.clock .hc-time { font: inherit; letter-spacing: inherit; color: inherit; }
+.nav-rail .brand { justify-content: flex-start; }
+
+/* the shell's first rows: the laptop's top bar, then the phone's top row, then any bar */
+.shell-main { display: flex; flex-direction: column; }
+.shell-main > .app-bar { order: -2; }
+.shell-main > .top-row { order: -1; }
+.shell-main > * { min-width: 0; }
+
+/* rows: the tick, the time, the title (Lumen); no colour-only stripe — High says so in words */
+.tcard .check { order: -2; }
+.tcard .acc { display: none; }
+.tcard .tprio { color: var(--warn); font-weight: 650; font-size: 13px; white-space: nowrap; }
+.tcard .ttime .tend { white-space: nowrap; }
+@media (max-width: 560px) { .tcard .ttime .tend { display: none; } }
+.hud-panel .hero-brief { max-width: none; }
+.tasks-h .th-left { align-self: center; margin-top: 3px; }
+@media (max-width: 999px) {
+  .hud-panel .hud-ai { padding: 8px 12px 10px; gap: 4px; }
+  .hud-panel .ai-mark { width: 22px; height: 22px; font-size: 12px; border-radius: 7px; }
+}
+.hud-panel .spark { height: 18px; }
+/* the command bar takes the column's width; its suggestions wrap on the line under it (nothing cut) */
+.ga-ask .ask-chips button { white-space: nowrap; }
+@media (max-width: 999px) {
+  /* phones: the streak's 7 marks go (Best: n says it), so the tasks start sooner */
+  .hud-panel .c-streak .days { display: none; }
+  .today-hero { margin: 2px 0 10px; }
+  .tasks-h { margin-top: 14px; }
+}
+
+/* ---------------------------------------------------------------------
+   6. Floors: blur only on bars and sheets, no gradient text, 12px text,
+      44px taps (QA deep test S-4 and the Lumen sweep)
+   --------------------------------------------------------------------- */
+.search-mobile, .gear-mobile, .hero-brief, .hx-row, .ql-item, .ql-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.stat-v, .m-streak .big { background: none; -webkit-text-fill-color: currentColor; color: var(--text-1); }
+.stat-tile .stat-l { font: 600 12px/1.25 var(--font-data) !important; letter-spacing: var(--ls-label) !important; text-transform: uppercase; color: var(--text-3) !important; }
+:lang(zh) .stat-tile .stat-l { font-family: var(--font-text) !important; letter-spacing: .02em !important; }
+.stat-tile .stat-v { font-family: var(--font-display) !important; }
+.stat-delta { font-size: 12px; }
+.stat-delta.down { color: color-mix(in srgb, var(--bad) 82%, var(--text-1)); }
+.stat-delta.up { color: color-mix(in srgb, var(--ok) 82%, var(--text-1)); }
+.search-group-label { font: 600 12px/1.2 var(--font-data); letter-spacing: var(--ls-label); color: var(--text-3); }
+.shell-main .lbl, .sheet .lbl { font-size: 12px; }
+.rev-date-lbl, .rcal-badge, .proj-status, .board-card .meta, .tchip, .tbrief { font-size: 12px; }
+
+/* Reviews: the period tabs as Lumen chips, 44px on touch; the date field too */
+.tabs { gap: 6px; }
+.tab { position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line-strong);
+  background: transparent; color: var(--text-2); font: 600 13px/1 var(--font-text); }
+.tab.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--text-1); }
+.tab.on::before { content: ''; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--accent); box-shadow: var(--glow-sm); }
+.rev-date-input { background: var(--well); border-color: var(--line); color-scheme: inherit; }
+
+@media (pointer: coarse) {
+  .tab { min-height: 44px; }
+  .rev-date-input { min-height: 44px; font-size: 15px; }
+  .hd-back { width: 44px; height: 44px; }
+  .hbar-link, .hbar-row.hbar-link { min-height: 44px; }
+  .shell-main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select) { min-height: 44px; }
+  .ask-chips { padding: 5px 16px; margin: -5px -16px; }
+  /* the top row's sync line: 44px tall to tap, the look unchanged; above the greeting under it (not a control) */
+  .top-row .sync-line { position: relative; z-index: 1; }
+  .top-row .sync-line::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  /* Sketches: the pin and delete keep their look, 44px to tap (QA S-4) */
+  .sketch-del { position: relative; }
+  :is(.sketch-pin, .sketch-del)::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+  .rcal-badge { position: relative; }
+  .rcal-badge::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  /* a sketch's name: 44px to tap without moving (it clips its own ::after), reaching up over its thumbnail, which opens the same sketch */
+  .sketch-name { position: relative; z-index: 1; padding-block: 16px 8px; margin-block: -16px -8px; }
+  /* the vision's children and "Done & dropped" */
+  .vc-kid, .goals-done summary { min-height: 44px; }
+  /* Delete keeps its 44px next to a long sketch name (the name's tap box is lifted to 1) */
+  .sketch-del { z-index: 2; }
+  /* the opened overdue list: each row's tick, title and "→ Today" 44px to tap (46/48: a 44px box at a sub-pixel
+     position measures 43 by a 1px hit-test) */
+  .overdue-row { min-height: 48px; }
+  .overdue-row .overdue-title, .overdue-row .overdue-move { min-height: 46px; }
+  .overdue-row .overdue-title { display: flex; align-items: center; }
+  .overdue-row .check { position: relative; }
+  .overdue-row .check::after { content: ''; position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; transform: translate(-50%, -50%); }
+}
+[data-theme='light'] .vc-kid b { color: var(--accent-text); }
+@media (max-width: 999px) { .ask-chips { padding-block: 5px; margin-block: -5px; } }
+
+/* sheets sit above the tab bar (it is 30) */
+.sheet-backdrop { z-index: 40; }
+/* faint text stays readable: no opacity on text, the lowest token colour instead */
+.ttime.faint, .when.faint, .tcard .ttime.faint { opacity: 1; color: var(--text-3); }
+.sched-blk.done { opacity: 1; background: var(--well); box-shadow: inset 3px 0 0 var(--line-strong); }
+.sched-blk.done .sb-t, .sched-blk.done .sb-s { color: var(--text-3); }
+.sched-blk .sb-s { color: var(--text-2); }
+.rcal-day.out { opacity: 1; }
+.rcal-day.out .rcal-num { color: var(--text-3); }
+.board-col-h .n, .board-col-h .c, .rcal-wh, .cb-lbl { font-size: 12px; }
+@media (pointer: coarse) {
+  .search-result-row, .mood-btn { min-height: 44px; }
+}
+:is(.ttime, .when).faint { opacity: 1 !important; color: var(--text-3); }
+@media (pointer: coarse) {
+  .mood-btn { min-width: 44px; }
+  /* Plan's rows: the title fills its 44px row instead of reaching into the neighbours' */
+  .day-card .task-row button.title-btn { padding-block: 0; margin-block: 0; min-height: 44px; display: flex; align-items: center; align-self: stretch; text-align: left; }
+  /* the schedule: an hour is 48px on touch screens, so a block of 55 minutes or more is 44px to tap */
+  .sched-hr { height: 48px !important; }
+}
+
+/* the habit carousel on Lumen: panels, the middle one raised with an Ion rim; the streak in words with its flame */
+.hcx-card { background: var(--surface-1); border-color: var(--line); box-shadow: var(--e1); }
+.hcx-card.center { background: var(--surface-2); border-color: var(--accent-line); box-shadow: var(--e2); }
+.hcx-card.done.center { background: var(--surface-2); border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.hcx-ring .tr { stroke: var(--ring-off); }
+.hcx-ring .pr { stroke: var(--accent); }
+.hcx-name { font: 650 13px/1.2 var(--font-text); }
+.hcx-streak { color: var(--text-1); background: var(--well); border: 1px solid var(--line); }
+.hcx-streak svg { color: var(--warn); }
+.hcx-week i.on { background: var(--accent); }
+.chart-legend, .rcal-wk, .rcal-num, .hm-month, .hm-daylabel { font-size: 12px; }
+.hm-daylabels { width: 24px; }
+@media (pointer: coarse) {
+  /* Reviews' energy dots: 44px to tap, the dots unchanged */
+  .energy-row { gap: 0; }
+  .energy-row .dot { position: relative; width: 44px; height: 44px; border: 0; background: transparent; display: grid; place-items: center; }
+  .energy-row .dot::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--well); box-sizing: border-box; }
+  .energy-row .dot.on::before { background: var(--ok); border-color: var(--ok); }
+  /* a small link under a field takes taps below it, never over the field */
+  .sheet .clear-link::after { top: 0; transform: translateX(-50%); }
+}
+.hm-legend { font-size: 12px; }
+/* Reviews' month calendar */
+.rcal { background: var(--surface-1); }
+.rcal-day { background: var(--well); color: var(--text-2); }
+.rcal-day.has, .rcal-day.has:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) calc(10% + var(--e) * 7%), transparent); }
+.rcal-day.today { border-color: var(--accent); }
+.rcal-day.has .rcal-num { font-size: 12px; opacity: 1; }
+@media (pointer: coarse) {
+  .rcal-nav { width: 44px; height: 44px; }
+}
+@media (max-width: 639px) and (pointer: coarse) {
+  /* phones: the days take the whole width, 44px each to tap; the week column goes
+     (the Weekly tab opens the same reviews), the gaps are drawn inside the cells */
+  .rcal { padding-left: 4px; padding-right: 4px; }
+  .rcal-head, .rcal-stats { padding: 0 8px; }
+  .rcal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+  .rcal-grid > .rcal-wh:first-child, .rcal-wk { display: none; }
+  .rcal-day { height: 48px; border: 2px solid transparent; background-clip: padding-box; border-radius: 14px; }
+  .rcal-day.today { border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .rcal-day.on { box-shadow: inset 0 0 0 2px var(--accent); }
+}
+@media (max-width: 370px) { .ask-chips { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; } }
+
+/* ---------------------------------------------------------------------
+   7. Still at rest: the older looks' endless animations and decorations
+      in app.css go (Lumen's stage already draws the grid, painted once)
+   --------------------------------------------------------------------- */
+.today-grid::before { content: none; animation: none; }
+.month-cell.today::after, .reminder-bell, .reminder-tag.due-today::before, .spark-ping, .today-grid .m-streak .big, .hud-dot { animation: none; }
+.month-cell.today::after { opacity: 0; }
+.today-grid .tcard:hover::after { animation: none; }
+/* rows arrive once, with opacity only (no spring that overshoots) */
+.today-grid .tcard, .today-grid .m-card { animation: lm-fade var(--t-enter) var(--ease-out) backwards; }
+@keyframes lm-fade { from { opacity: 0; } }
+
+/* ---------------------------------------------------------------------
+   8. Overlays: sheets as a side inspector on laptops; focus mode in Lumen's
+      ink and Ion (always dark, as before)
+   --------------------------------------------------------------------- */
+.sheet { background: var(--surface-3); border: 1px solid var(--line-strong); box-shadow: var(--e3); }
+.sheet-actions { background: transparent; border-top-color: var(--line); }
+.sheet > .sheet-actions { flex: none; min-height: auto; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--surface-3); border-top: 1px solid var(--line); }
+@media (max-width: 999px) { .sheet { background: var(--surface-bar); } }
+.sheet-backdrop { background: var(--scrim); }
+@media (min-width: 1000px) {
+  .sheet-backdrop { align-items: stretch; justify-content: flex-end; padding: 12px; }
+  .sheet-backdrop > .sheet { width: 440px; max-width: calc(100vw - 24px); max-height: none; border-radius: var(--r-xl); }
+  /* the inspector is 440px: "▲ High · ● Medium · ○ Low" needs the full row, not half of it beside Estimate */
+  .sheet .prio-pair { grid-template-columns: 1fr; }
+}
+@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
+  .sheet-backdrop > .sheet { animation: lm-in var(--t-enter) var(--ease-out) both; }
+}
+@media (max-width: 999px) and (prefers-reduced-motion: no-preference) {
+  .sheet-backdrop > .sheet { animation: lm-up var(--t-enter) var(--ease-spring) both; }
+}
+.search-modal { background: var(--surface-3); border: 1px solid var(--line-strong); box-shadow: var(--e2);
+  -webkit-backdrop-filter: blur(var(--blur-sheet)); backdrop-filter: blur(var(--blur-sheet)); }
+.search-tick { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); color: var(--accent-ink); }
+.search-tick.done { border-color: var(--accent); background: var(--accent); }
+.search-input-row { border-bottom: 1px solid var(--line); }
+.search-result-row:hover, .search-result-row:focus-visible { background: var(--accent-soft); }
+
+.focus-mode { color: #EAF1FB;
+  background: radial-gradient(60% 46% at 50% 44%, rgb(60 230 214 / .12), transparent 70%), radial-gradient(50% 40% at 100% 100%, rgb(61 91 255 / .16), transparent 70%), #05080F; }
+.focus-mode .fm-planet { display: none; }
+.fm-eyebrow { color: #3CE6D6; }
+.fm-today { color: #AEBBD0; }
+.fm-track { stroke: rgb(255 255 255 / .10); }
+.fm-prog { stroke: #3CE6D6 !important; filter: drop-shadow(0 0 8px rgb(60 230 214 / .55)); }
+.fm-dots i.on { background: #3CE6D6; box-shadow: 0 0 8px rgb(60 230 214 / .6); }
+.fm-phase { color: #AEBBD0; }
+.fm-play { background: #3CE6D6; color: #03211F; border-color: transparent; box-shadow: 0 0 30px rgb(60 230 214 / .4); }
+.fm-icon, .fm-side-ico { background: rgb(255 255 255 / .05); border-color: rgb(150 205 255 / .2); }
+.fm-plans { background: rgb(255 255 255 / .04); border-color: rgb(150 205 255 / .2); }
+.fm-plans button.on { background: rgb(60 230 214 / .14); box-shadow: inset 0 0 0 1px rgb(60 230 214 / .38); }
+/* the schedule's colour picker wraps under its title on a narrow phone (WebKit's wider letters at 320) */
+.sched-sh { flex-wrap: wrap; row-gap: 8px; }
+.sched-sh .sched-color { max-width: 100%; }
+/* rows that bleed to the screen edge use the Lumen page padding (16px, 12px under 370) */
+@media (max-width: 639px) { .proj-strip { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; } }
+@media (max-width: 370px) { .proj-strip { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; } }
+
+/* phones: the last 7 days stay on the page (the same figures as before Lumen), as one slim row
+   under the HUD's three cells; the shell and the greeting give back the room it takes */
+@media (max-width: 999px) {
+  .hud-panel .hud { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); row-gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+  .hud-panel .cell.wk { display: flex; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px;
+    padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .hud-panel .cell.wk .v { font-size: 15px; }
+  .hud-panel .cell.wk .v small { font-size: 12px; }
+  .hud-panel .cell.wk .spark { display: none; }
+  .top-row { min-height: 44px; }
+  .today-hero { margin: 0 0 8px; }
+  .hud-panel .hud-ai { padding: 6px 12px 8px; }
+  .tasks-h { margin-top: 12px; }
+}
+
+/* ---------------------------------------------------------------------
+   9. The 12px floor for the rest of the older component styles (sizes set
+      in rem under 0.75rem, in states the sweep may not open: Plan's month,
+      Goals' map, the video's tab card, focus mode, reminders' devices…)
+   --------------------------------------------------------------------- */
+.nav-bottom .nav-link, .briefing .lbl, .task-row .when, .sheet .hint, .login-card .divider, .sync-dot, .seg-btn span, .stat-sub, .cb-lbl,
+.chart-legend, .search-group-label, .ins-h, .bar-col span, .goal-card .meta, .wk-range, .month-weekday, .month-cell .mc-mood, .day-h .n, .fl,
+.clear-link, .sel-caret, .rcal-badge, .rcal-wh, .rcal-wk, .rcal-num, .rcal-day.has .rcal-num, .rev-date-lbl, .board-col-h .n, .board-card .meta,
+.proj-status, .hv-btn, .hv-vol-mute, .hv-tab-badge, .hv-tab-artist, .hv-tab-time, .reminder-banner .lbl, .reminder-tag, .m-card .ct, .m-card .cv small,
+.m-streak .sl, .tcard .ttime-m, .tchip, .tcard .tstar, .tcard .trecur, .m-streak-who, .hm-month, .hm-daylabel, .hm-legend, .sketch-thumb-text,
+.sketch-tools-label, .sketch-attachment-size, .sketch-attachment-up, .week-days .day-h .n, .kpi-k, .sched-hr span, .sched-blk, .sched-blk .sb-s,
+.sched-now b, .day-load, .day-done, .week-days .day-card .day-h .d, .stat-delta, .hcx-ring .pl, .hcx-count, .hcx-streak, .ga-split .pace-line,
+.month-cell .mc-item, .month-cell .mc-more, .sched-blk.short .sb-t, .sched-blk.short .sb-s, .rem-dev-me, .goals-kpis .kpi-k, .gl-count, .gl-avg,
+.gc-parent, .gc-status, .gc-date, .goals-grid .goal-stalled .goal-step, .vc-meta, .vc-more, .gt-node .gring b, .gt-lvl, .sched-color button,
+.fm-eyebrow, .fm-today, .focus-tiles span { font-size: 12px !important; }
+/* phones: Plan's month cells show each task as a dot (done ones green) and +n for the rest; the names are one tap away (the day opens) */
+@media (max-width: 639px) {
+  .month-cell .mc-items { flex-direction: row; flex-wrap: wrap; gap: 3px; align-items: center; }
+  .month-cell .mc-item { width: 6px; height: 6px; padding: 0; border-radius: 50%; font-size: 0 !important; background: var(--accent); box-shadow: none; }
+  .month-cell .mc-item.done { background: var(--ok); opacity: 1; }
+  .month-cell .mc-more { padding-left: 0; line-height: 1; }
+}
+/* Plan → Month: a done task keeps readable text (no opacity), crossed out; a habit's emoji at 12px or more */
+.month-cell .mc-item.done { opacity: 1; color: var(--text-2); }
+.hchip .ico { font-size: 13px; }
+@media (pointer: coarse) {
+  /* every Plan task row (the week's days and the month's day list): the title fills its 44px row */
+  .task-row { min-height: 44px; }
+  .task-row button.title-btn { padding-block: 0; margin-block: 0; min-height: 44px; display: flex; align-items: center; align-self: stretch; text-align: left; }
+}
+@media (pointer: coarse) {
+  /* Plan's "add a task" field keeps its 44px without reaching over the row above it */
+  .add-inline, button.add-inline { margin-block: 0 !important; }
+}

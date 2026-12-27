@@ -140,7 +140,7 @@ export default function SearchModal({ onClose, onOpenTask }: Props) {
                   <div className="search-group-label">{t('search.tasks')}</div>
                   {matchTasks.map((task) => (
                     <button key={task.id} type="button" className="search-result-row" onClick={() => openTask(task)}>
-                      <span aria-hidden>{task.state === 'done' ? '✅' : '☐'}</span>
+                      <span className={`search-tick${task.state === 'done' ? ' done' : ''}`} aria-hidden>{task.state === 'done' && <Icon name="check" size={12} strokeWidth={3} />}</span>
                       <span className="search-result-title">{task.title}</span>
                     </button>
                   ))}

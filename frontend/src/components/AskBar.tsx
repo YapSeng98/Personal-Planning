@@ -2,7 +2,6 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useLang } from '../lib/i18n'
 import { runCommand, suggestions, type Reply, type Act } from '../lib/command'
 import Icon from './Icon'
-import GlowEdge from './GlowEdge'
 import AiTaskSheet from './AiTaskSheet'
 import { aiEnabled } from '../lib/ai'
 import { looksLikeList } from '../lib/brainDump'
@@ -116,7 +115,6 @@ export default function AskBar() {
         onSubmit={(e) => { e.preventDefault(); ask(q); setQ('') }}
         autoComplete="off"
       >
-        <GlowEdge />
         <span className="ask-spark" aria-hidden>✦</span>
         <input
           ref={input}

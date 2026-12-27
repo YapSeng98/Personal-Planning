@@ -10,8 +10,7 @@ import { downloadBackup, sizeLabel, readBackup, NotBackup, type RestorePlan } fr
 import { binItems } from '../lib/bin'
 import RestoreSheet from '../components/RestoreSheet'
 import { useNowPlaying, canUseExtension, olderVersion, EXTENSION_VERSION, EXTENSION_ZIP } from '../lib/nowPlaying'
-import { getTheme, setTheme, type Theme } from '../lib/theme'
-import { getBg, setBg, BGS, type Bg } from '../lib/bg'
+import { getTheme, setTheme, onThemeChange, type Theme } from '../lib/theme'
 import { getAiUrl, setAiUrl, askAI, clearAiUrlLocal, checkAiCaps, aiErrorText } from '../lib/ai'
 import { getYoutubeUrl, setYoutubeUrl, extractYoutubeId } from '../lib/youtube'
 import { useLang, LANGS, type Lang } from '../lib/i18n'
@@ -146,7 +145,8 @@ function RemindersCard({ offlineMode }: { offlineMode: boolean }) {
 
 export default function Settings() {
   const [theme, setThemeState] = useState<Theme>(getTheme())
-  const [bg, setBgState] = useState<Bg>(getBg())
+  // the top bar's light/dark button changes it too
+  useEffect(() => onThemeChange(() => setThemeState(getTheme())), [])
   const [aiUrl, setAiUrlState] = useState(getAiUrl())
   const [aiTest, setAiTest] = useState<{ state: 'idle' | 'testing' | 'ok' | 'err'; msg: string }>({ state: 'idle', msg: '' })
   const [ytUrl, setYtUrlState] = useState(getYoutubeUrl())
@@ -201,11 +201,6 @@ export default function Settings() {
   function pick(th: Theme) {
     setTheme(th)
     setThemeState(th)
-  }
-
-  function pickBg(b: Bg) {
-    setBg(b)
-    setBgState(b)
   }
 
   function saveAiUrl(url: string) {
@@ -329,23 +324,6 @@ export default function Settings() {
             >
               <b>{th.label}</b>
               <span>{th.hint}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="section-h">{t('set.background')}</div>
-      <div className="card">
-        <div className="bg-row" role="radiogroup" aria-label={t('set.background')}>
-          {BGS.map((b) => (
-            <button
-              key={b}
-              role="radio"
-              aria-checked={bg === b}
-              className={`bg-swatch bg-${b} ${bg === b ? 'on' : ''}`}
-              onClick={() => pickBg(b)}
-            >
-              <span>{t('bg.' + b)}</span>
             </button>
           ))}
         </div>

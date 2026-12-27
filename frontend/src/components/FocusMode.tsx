@@ -13,51 +13,8 @@ import Icon from './Icon'
 const R = 124
 const C = 2 * Math.PI * R
 
-/** Stars drifting past, slower while paused (still for reduced motion). */
-function Starfield({ moving }: { moving: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const movingRef = useRef(moving)
-  movingRef.current = moving
-  useEffect(() => {
-    const cv = ref.current
-    const ctx = cv?.getContext('2d')
-    if (!cv || !ctx) return
-    const stars = Array.from({ length: 180 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() }))
-    let w = 0, h = 0, raf = 0
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h)
-      for (const s of stars) {
-        ctx.globalAlpha = 0.3 + s.z * 0.65
-        ctx.fillStyle = s.z > 0.88 ? '#BFD8FF' : '#FFFFFF'
-        ctx.beginPath(); ctx.arc(s.x * w, s.y * h, 0.4 + s.z * 1.4, 0, 6.2832); ctx.fill()
-      }
-    }
-    const size = () => {
-      const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1)
-      w = r.width; h = r.height; cv.width = w * d; cv.height = h * d; ctx.setTransform(d, 0, 0, d, 0, 0); draw()
-    }
-    const ro = new ResizeObserver(size)
-    ro.observe(cv)
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      let t0 = performance.now()
-      const loop = (t: number) => {
-        const dt = Math.min(60, t - t0) / 1000
-        t0 = t
-        const sp = movingRef.current ? 1 : 0.2
-        for (const s of stars) {
-          s.y -= dt * sp * (0.004 + s.z * 0.035)
-          s.x += dt * sp * (s.x - 0.5) * 0.02 * s.z
-          if (s.y < 0 || s.x < 0 || s.x > 1) { s.y = 1; s.x = Math.random() }
-        }
-        if (!document.hidden) draw()
-        raf = requestAnimationFrame(loop)
-      }
-      raf = requestAnimationFrame(loop)
-    }
-    return () => { cancelAnimationFrame(raf); ro.disconnect() }
-  }, [])
-  return <canvas ref={ref} className="fm-stars" aria-hidden />
-}
+// (Lumen, 2026-12-24: the drifting starfield — a canvas redrawn every frame — is gone;
+// focus mode keeps Lumen's still ink-and-Ion backdrop, focus.css + lumen-planner.css.)
 
 /** Keeps the screen on while focus mode is open (where the browser allows). */
 function useWakeLock(on: boolean) {
@@ -108,7 +65,6 @@ export default function FocusMode() {
   const playRef = useRef<HTMLButtonElement>(null)
   const { videoId, playing, play, stop, nowPlaying, music: musicOn } = useVideo()
   const shown = open && !!f
-  const counting = shown && !f.paused && f.phase !== 'ready'
   useTick(shown)
   useWakeLock(shown)
 
@@ -164,7 +120,6 @@ export default function FocusMode() {
   if (!f && cele?.kind === 'task-done' && open) {
     return (
       <div className="focus-mode" role="dialog" aria-modal="true" aria-label={t('focus.title')}>
-        <Starfield moving />
         <div className="fm-planet" aria-hidden />
         <div className="fm-cele" role="status">
           <div className="fm-burst" aria-hidden />
@@ -188,7 +143,6 @@ export default function FocusMode() {
 
   return (
     <div className={`focus-mode ${isBreak ? 'is-break' : ''} ${f.paused ? 'is-paused' : ''}`} role="dialog" aria-modal="true" aria-label={t('focus.title')}>
-      <Starfield moving={counting} />
       <div className="fm-planet" aria-hidden />
       <header className="fm-top">
         <div className="fm-what">

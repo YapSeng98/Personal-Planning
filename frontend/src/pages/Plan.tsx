@@ -189,7 +189,8 @@ export default function Plan() {
       const previews = series
         .filter((s) => !realSeriesIds.has(s.seriesId) && isProjectedOccurrence(s, date))
         .map((s) => ({ title: s.title, series: s }))
-      views.push({ date, name: d.toLocaleDateString(lang === 'zh' ? 'zh-CN' : undefined, { weekday: 'long' }), tasks, previews })
+      // short names (Wed, 周三): the day header and Busiest day are never cut
+      views.push({ date, name: d.toLocaleDateString(lang === 'zh' ? 'zh-CN' : undefined, { weekday: 'short' }), tasks, previews })
     }
     setDays(views)
     setMonthGoals(await db.goals.filter((g) => g.type === 'month' && !g.deleted).toArray())

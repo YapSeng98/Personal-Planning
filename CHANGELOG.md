@@ -6,6 +6,26 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-12-28
+
+- **New look: Lumen.** The Planner gets the high-tech Lumen design shared with
+  Knowledge and the Daily Brief: dark by default with a sun button for light,
+  glass panels, the Sora and Inter fonts served by the site itself (no outside
+  font host), and a calmer focus screen. If you used the old always-dark look
+  and never picked a theme, you stay in Dark; new devices follow the phone's
+  light or dark setting, with no dark flash on light phones.
+- **Today, rebuilt:** your tasks start on the first phone screen; the current
+  block's "Now" card holds what's next; overdue tasks sit in one row with Review
+  (Move all appears once you open the list); the schedule's now-line runs behind
+  the current block so it never looks crossed out.
+- **Easier to use:** 44 px taps on phones, no text under 12 px, priority shown
+  as ▲ High · ● Medium · ○ Low everywhere, short day names on small screens,
+  Settings → Appearance follows the top-bar toggle, and 中文 gets its proper
+  text style from the first moment.
+- Known, next small round: on the smallest phones (320 px) the Settings account
+  line can make the page slightly wider than the screen, and the Settings tab
+  label is cut. The laptop week view keeps day columns; the hour grid comes later.
+
 ## 2026-12-24
 
 - **Knowledge link: badge, Open in Knowledge, and links that open one task.**

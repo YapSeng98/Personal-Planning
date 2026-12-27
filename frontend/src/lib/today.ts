@@ -29,3 +29,13 @@ export function useToday(): string {
   }, [])
   return day
 }
+
+/** ISO week number (weeks start Monday) of a YYYY-MM-DD day. */
+export function isoWeek(day: string): number {
+  const d = new Date(day + 'T12:00')
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  const wd = t.getUTCDay() || 7
+  t.setUTCDate(t.getUTCDate() + 4 - wd)
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1))
+  return Math.ceil(((t.getTime() - y0.getTime()) / 86400_000 + 1) / 7)
+}

@@ -1,0 +1,7 @@
+/* The shared Lumen components and shell (styles/lumen/, byte copies of the
+   Knowledge app's; `npm run test:lumen` compares them). They sit in a cascade
+   layer, below every unlayered Planner rule: where a class name is shared
+   (.btn, .sheet, .row, .greet…), the Planner's own rule wins, and
+   lumen-planner.css resets the few Lumen properties that would leak in. */
+@import './lumen/lumen.css' layer(lumen);
+@import './lumen/shell.css' layer(lumen);
