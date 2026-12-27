@@ -40,12 +40,22 @@ running history of what shipped.
 - **Recurring tasks** — daily, weekly, monthly, every weekday and custom
   repeats, one row per occurrence, full history kept.
 - **Reminders** — also while the app is closed (web push).
+- **The Lumen look** (2026-12-28) — dark or light with one Ion accent (a new
+  device follows its own theme; a device that used one of the old dark looks
+  keeps Dark), the day's numbers in one panel, Today's tasks on the first
+  screen of a phone, the clock in its own column, the + in the phone's tab
+  bar; fonts are bundled, so it looks the same offline. Taps are at least
+  44px and text at least 12px, with three small targets excepted, each with a
+  full-size way to the same thing (a habit's year-heatmap days, schedule
+  blocks under 55 minutes, month-calendar days on a 320px phone), plus the
+  paper text drawn on a Sketches folder cover. On a laptop, Plan's week is
+  day columns; the hour-grid week comes in a later round.
 - **Quick apps** — Daily Brief, the Knowledge Base, BizTrack and Trading Hub
-  open in a resizable pop-up window; tasks taken in the Daily Brief land in the
-  Planner. Study sessions Knowledge adds carry a "Knowledge · 2/4" badge and an
+  open in a resizable pop-up window (Linked apps in the menu, or More on a
+  phone); tasks taken in the Daily Brief land in the Planner. Study sessions Knowledge adds carry a "Knowledge · 2/4" badge and an
   **Open in Knowledge** button, and `#/task/<id>` (with `?focus=1`) opens one
   task. The rules for linked apps are in `docs/linking-contract.md`.
-- **Settings** — looks and backgrounds (Nebula is the default), language
+- **Settings** — dark, light or the device's theme, language
   (EN/中文), quick apps, AI proxy URL and a connection test, YouTube tabs on
   Today (with the extension download), change password, sync status,
   **Backup** (download everything in one file, restore from a backup) and
@@ -134,6 +144,6 @@ node ../ai-proxy/test.mjs   # the AI Worker
 ## Status
 
 Actively developed. See `CHANGELOG.md` for what has shipped (newest:
-2026-12-24). The database update (`supabase/schema.sql`, version 1: database
+2026-12-28). The database update (`supabase/schema.sql`, version 1: database
 version check, task source, AI memory) ran on the live database on
 2026-12-21.
