@@ -1,6 +1,6 @@
 // Knowledge (the owner's learning app, Knowledge_Management_System) adds its
 // study sessions to the Planner through sync_push, with source 'kb' and
-// sourceRef "<item key>#<plan>.<part>" (docs/linking-contract.md, version 2).
+// sourceRef "<item key>#<plan>.<part>" (docs/linking-contract.md, version 3).
 // Here: the badge on those tasks and the way back to the item.
 import { useEffect, useState } from 'react'
 import { db, onChanged, type Task } from '../db/db'
@@ -32,24 +32,29 @@ export function knowledgeItemUrl(t: Pick<Task, 'source' | 'sourceRef'>): string 
 export interface KbCount { done: number; parts: number }
 const planKey = (r: { key: string; plan?: number }) => `${r.key}#${r.plan}`
 
-/** Per plan, from the Planner's own rows: parts = the highest part number it
-    has (deleted parts too, as Knowledge's ring counts a removed part), done =
-    part numbers with a row ticked and not deleted, each counted once — a
+/** Per plan, from the Planner's own rows: parts = the distinct part numbers
+    still linked to the plan, deleted ones included (a part the owner deletes
+    still counts, as in Knowledge's ring; a part a Re-plan removes comes back
+    unlinked, sourceRef = the plain item key, and drops out: contract v3).
+    Not the highest part number: a Re-plan to more parts adds them after the
+    gap (5 and 6 removed, 7 and 8 added = 6 parts, not 8). done = part
+    numbers with a row ticked and not deleted. Both count each part once — a
     session the owner set to repeat had its ref copied onto every new day by
     versions before 2026-12-24, so one part can have several rows (code
     review, 2026-12-24: "3/3 ✓" with 1 of 3 done). */
 export function kbCounts(rows: Pick<Task, 'source' | 'sourceRef' | 'state' | 'deleted'>[]): Map<string, KbCount> {
-  const parts = new Map<string, number>()
+  const parts = new Map<string, Set<number>>()
   const done = new Map<string, Set<number>>()
+  const add = (m: Map<string, Set<number>>, k: string, n: number) => m.set(k, (m.get(k) ?? new Set<number>()).add(n))
   for (const t of rows) {
     const r = fromKnowledge(t) ? kbRef(t.sourceRef) : null
     if (!r?.plan || !r.part) continue
     const k = planKey(r)
-    parts.set(k, Math.max(parts.get(k) ?? 0, r.part))
-    if (!t.deleted && t.state === 'done') done.set(k, (done.get(k) ?? new Set<number>()).add(r.part))
+    add(parts, k, r.part)
+    if (!t.deleted && t.state === 'done') add(done, k, r.part)
   }
   const out = new Map<string, KbCount>()
-  for (const [k, n] of parts) out.set(k, { done: done.get(k)?.size ?? 0, parts: n })
+  for (const [k, n] of parts) out.set(k, { done: done.get(k)?.size ?? 0, parts: n.size })
   return out
 }
 

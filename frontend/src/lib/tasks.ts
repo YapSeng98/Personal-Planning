@@ -3,12 +3,15 @@ import { db, patchAndQueue, rollRecurringTasks, type Task } from '../db/db'
 import { syncNow, syncSettled } from '../sync/engine'
 
 /** The Daily Brief app (Work_Management_System) shares this Supabase account:
-    its "Take" creates Planner tasks through sync_push, with a footer line in
-    the notes ("— Daily Brief · …"; its first version wrote "— from Daily
-    Brief"). That line is how a task is recognised as one of its items. */
+    its "Take" creates Planner tasks through sync_push, with source
+    'daily-brief' (contract v3) and a footer line in the notes ("— Daily
+    Brief · …"; its first version wrote "— from Daily Brief"). Either one
+    marks a task as one of its items: source still holds when the owner
+    deletes the footer, and the footer covers tasks taken before source. */
 export const DAILY_BRIEF_URL = 'https://yapseng98.github.io/Work_Management_System/'
 const BRIEF_FOOTER = /^— (from )?Daily Brief\b/m
-export const fromDailyBrief = (task: Pick<Task, 'notes'>): boolean => BRIEF_FOOTER.test(task.notes ?? '')
+export const fromDailyBrief = (task: Pick<Task, 'notes' | 'source'>): boolean =>
+  task.source === 'daily-brief' || BRIEF_FOOTER.test(task.notes ?? '')
 
 /** Extract a time ("6am") and duration ("2h") from free text — the quick-add
     convenience. Returns the cleaned title plus any values found. */

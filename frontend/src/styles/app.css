@@ -221,7 +221,9 @@
 .seg-btn b { font-size: 0.88rem; }
 .seg-btn span { font-size: 0.68rem; color: var(--text-3); }
 .seg-btn.on { border-color: var(--accent-bright); box-shadow: 0 0 0 1px var(--accent-bright); background: var(--accent-wash); }
-.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-width: 0; overflow-wrap: anywhere; }
+/* the text side may shrink and wrap (a long sign-in name at 320 px); the button keeps its one line (.btn is nowrap) */
+.settings-row > div { min-width: 0; }
 .settings-row b { font-size: 0.95rem; }
 .row-sub { font-size: 0.78rem; color: var(--text-3); margin-top: 0.15rem; }
 .btn-danger-soft { color: var(--danger); border-color: var(--danger); white-space: nowrap; }

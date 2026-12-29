@@ -22,14 +22,6 @@ import {
   serverStatus, notify, pushDevices, removePushDevice, type ReminderPrefs, type PushResult, type ServerStatus, type PushDevice,
 } from '../lib/reminders'
 
-const supabaseHost = (() => {
-  try {
-    return new URL(import.meta.env.VITE_SUPABASE_URL as string).host
-  } catch {
-    return ''
-  }
-})()
-
 /** Reminders when a time block starts — this device's choice. */
 function RemindersCard({ offlineMode }: { offlineMode: boolean }) {
   const { t } = useLang()
@@ -472,7 +464,8 @@ export default function Settings() {
         <div>
           <b>{offlineMode ? t('set.offlineDemo') : currentUser() ?? '—'}</b>
           <div className="row-sub">
-            {offlineMode ? t('set.demoDesc') : t('set.signedInAs', { host: supabaseHost })}
+            {/* "· syncing" only while it is true, so it never contradicts the sync card below (another account, offline …) */}
+            {offlineMode ? t('set.demoDesc') : t(sync === 'idle' || sync === 'syncing' ? 'set.signedInSyncing' : 'set.signedInAs')}
           </div>
         </div>
         <button className="btn btn-danger-soft" onClick={logout}>

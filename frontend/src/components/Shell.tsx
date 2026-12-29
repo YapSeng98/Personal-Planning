@@ -36,7 +36,7 @@ const links: { to: string; key: string; ico: IconName; tab?: string }[] = [
 /** The phone's tab bar (Lumen): the first four pages, More (the rest and
     Settings) and New task (+) inside the bar, so nothing floats over a page. */
 const TABS = links.slice(0, 4)
-const MORE: { to: string; key: string; ico: IconName; tab?: string }[] = [...links.slice(4), { to: '/settings', key: 'nav.settings', ico: 'settings' }]
+const MORE: { to: string; key: string; ico: IconName; tab?: string }[] = [...links.slice(4), { to: '/settings', key: 'nav.settings', ico: 'settings', tab: 'nav.settingsShort' }]
 const inMore = (path: string) => MORE.find((l) => path === l.to || path.startsWith(l.to + '/'))
 
 /** The last time a sync finished while this page was open ("Synced 10:12"):

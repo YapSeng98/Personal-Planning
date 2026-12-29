@@ -696,8 +696,9 @@ input[type='text'], input[type='search'], input[type='email'], input[type='passw
 .sched-sh { flex-wrap: wrap; row-gap: 8px; }
 .sched-sh .sched-color { max-width: 100%; }
 /* rows that bleed to the screen edge use the Lumen page padding (16px, 12px under 370) */
-@media (max-width: 639px) { .proj-strip { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; } }
-@media (max-width: 370px) { .proj-strip { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; } }
+/* scroll-padding: the cards snap to the padded edge, not the screen edge (the first card kept 0 px at 390) */
+@media (max-width: 639px) { .proj-strip { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; scroll-padding-inline: 16px; } }
+@media (max-width: 370px) { .proj-strip { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; scroll-padding-inline: 12px; } }
 
 /* phones: the last 7 days stay on the page (the same figures as before Lumen), as one slim row
    under the HUD's three cells; the shell and the greeting give back the room it takes */
