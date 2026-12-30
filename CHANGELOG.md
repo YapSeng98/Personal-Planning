@@ -13,6 +13,7 @@ those.
   by its date in your "Motivation" folder in Sketches, on all your devices. Off for every account
   until it's turned on there. Rename or move the folder and its notes as you
   like; a note you delete stays deleted, and deleting the folder stops it.
+  [`77284d0`](https://github.com/YapSeng98/Personal-Planning/commit/77284d0)
 
 - **Goals know the year.** Today's "Year goals" card counts and averages only
   this year's goals, and Plan's "Month goals" only the month on screen, so from
