@@ -13,6 +13,7 @@ those.
   Skills named by its date, and the past lessons are added with their own
   dates. Off for every account until it's turned on there. Notes you edit,
   rename, move or delete stay that way.
+  [`b49ecfa`](https://github.com/YapSeng98/Personal-Planning/commit/b49ecfa)
 
 - **Daily motivation in Sketches.** Settings → Daily motivation → Turn on: each
   morning's post (a picture and a few words) becomes a new page named
