@@ -1,3 +1,4 @@
+import './boot' // first: the update check starts before any other module runs (Architect M2)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 // Lumen (2026-12-24, the owner's pick): the shared Lumen tokens and fonts
@@ -15,7 +16,6 @@ import './styles/lumen-planner.css' // the Lumen look for every Planner screen (
 import App from './App.tsx'
 import { applyTheme } from './lib/theme'
 import { startLumenLight } from './lib/lumenLight'
-import { startUpdates } from './lib/pwaUpdate'
 import { trackKeyboard } from './lib/keyboard'
 
 // iPhone / iPad Safari zooms into any text box under 16px when it's tapped,
@@ -28,7 +28,6 @@ if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
 }
 
 applyTheme() // before first paint, so the saved theme doesn't flash
-startUpdates()
 startLumenLight() // the light that follows the pointer on panels
 trackKeyboard() // phones: sheets sit above the on-screen keyboard
 

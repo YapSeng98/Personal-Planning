@@ -41,6 +41,8 @@ const en: Dict = {
   'login.toRegister': 'New here? Create an account', 'login.toSignin': 'Have an account? Sign in',
   'login.or': 'or', 'login.offline': 'Explore offline with sample data',
   'login.failed': 'Something went wrong — try again.',
+  'login.taken': 'That username is taken.', 'login.weakPassword': 'That password is too weak. Try a longer one.', 'login.signupClosed': 'New accounts are closed.',
+  'login.settingsMissing': 'This copy of Planner was built without its settings, so it can\'t sign in. Reload to get the latest version.',
   // today
   'today.morning': 'Good morning', 'today.afternoon': 'Good afternoon', 'today.evening': 'Good evening',
   'today.blocks': '{n} blocks planned', 'today.block': '{n} block planned',
@@ -512,6 +514,8 @@ const zh: Dict = {
   'login.toRegister': '新用户？创建账户', 'login.toSignin': '已有账户？登录',
   'login.or': '或', 'login.offline': '使用示例数据离线体验',
   'login.failed': '出了点问题 — 请重试。',
+  'login.taken': '这个用户名已被使用。', 'login.weakPassword': '密码太弱了，请换一个更长的。', 'login.signupClosed': '暂不开放新账户注册。',
+  'login.settingsMissing': '这个版本的规划器缺少设置，无法登录。请重新加载以获取最新版本。',
   'today.morning': '早上好', 'today.afternoon': '下午好', 'today.evening': '晚上好',
   'today.blocks': '已规划 {n} 个时段', 'today.block': '已规划 {n} 个时段',
   'today.briefing': '简报', 'today.aiBriefing': 'AI 简报', 'today.refresh': '刷新简报',

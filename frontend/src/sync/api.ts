@@ -1,6 +1,7 @@
 // The app's calls to Supabase: sign-in and sign-out, the session, and the
 // sync_push / sync_pull functions the sync engine uses (sync/engine.ts).
 // The client itself and the shared sign-in storage are in ./supabase.
+import { AuthMessageError, signUpErrorKey } from './authErrors'
 import { supabase, shadowEmail } from './supabase'
 
 // supabase-js persists the session under a key it derives from the project
@@ -51,8 +52,9 @@ export async function register(username: string, password: string, displayName?:
     options: { data: { display_name: displayName ?? username } },
   })
   if (error) {
-    const taken = error.status === 422 || /already/i.test(error.message)
-    throw new Error(taken ? 'That username is taken.' : error.message)
+    // by Supabase Auth's error code, never "any 422" (Architect M3): taken, a weak password, sign-ups closed
+    const key = signUpErrorKey(error)
+    throw key ? new AuthMessageError(key, error.message) : new Error(error.message)
   }
   localStorage.setItem('planner_user', displayName ?? username)
   return data

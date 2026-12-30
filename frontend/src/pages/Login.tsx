@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { login, register, localDataOwner, setLocalDataOwner } from '../sync/api'
+import { AuthMessageError } from '../sync/authErrors'
+import { supabaseConfigured } from '../sync/supabase'
 import { db, discardUntouchedDemoData } from '../db/db'
 import { seedIfEmpty } from '../db/seed'
 import { syncNow } from '../sync/engine'
@@ -56,7 +58,7 @@ export default function Login() {
       syncNow()
       nav('/')
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : t('login.failed'))
+      setErr(ex instanceof AuthMessageError ? t(ex.key) : ex instanceof Error ? ex.message : t('login.failed'))
     } finally {
       setBusy(false)
     }
@@ -91,6 +93,7 @@ export default function Login() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+        {!supabaseConfigured && <div className="err" role="alert">{t('login.settingsMissing')}</div>}
         {err && <div className="err" role="alert">{err}</div>}
         <button className="btn btn-primary" type="submit" disabled={busy || !username || !password}>
           {busy ? t('login.working') : mode === 'signin' ? t('login.signin') : t('login.create')}

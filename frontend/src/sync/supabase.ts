@@ -6,11 +6,11 @@ import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-if (!url || !anonKey) {
-  throw new Error('Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY — check frontend/.env.local')
-}
+// No throw at import (Architect M2): a throw here stopped every module after it, the update check included, so an installed
+// app stayed blank until it was closed. vite.config.ts refuses such a build; if one ever runs, sign-in says the settings are missing.
+export const supabaseConfigured = !!url && !!anonKey
 
-export const supabase = createClient(url, anonKey)
+export const supabase = createClient(url || 'https://settings-missing.invalid', anonKey || 'settings-missing')
 
 /** Login stays username-based (the app has no email field) — Supabase Auth
     is email-based internally, so every username maps to a deterministic,

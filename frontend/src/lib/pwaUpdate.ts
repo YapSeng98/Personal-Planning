@@ -97,8 +97,10 @@ export function applyUpdate() {
   window.location.reload()
 }
 
-/** e.g. "4 Oct 2026, 14:32" — this build's time, in the device's locale. */
+/** e.g. "4 Oct 2026, 14:32 · 24c7063" — this build's commit time (the same build, the same files: Architect S1) and its
+    commit, in the device's locale. */
 export function buildLabel(): string {
   const d = new Date(__APP_BUILD__)
-  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const when = Number.isNaN(d.getTime()) ? __APP_BUILD__ : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return __APP_COMMIT__ && __APP_COMMIT__ !== 'unknown' ? `${when} · ${__APP_COMMIT__}` : when
 }

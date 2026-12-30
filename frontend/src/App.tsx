@@ -38,6 +38,9 @@ function Guard({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   useEffect(() => {
+    // the app has started: index.html's start watchdog stands down (Architect M2)
+    ;(window as unknown as { __plannerStarted?: boolean }).__plannerStarted = true
+    document.getElementById('start-fail')?.remove()   // a slow start that the watchdog had already reported
     // A demo flag left from before this device signed in is stale: it used
     // to keep a signed-out device in "local only" instead of asking to
     // sign in again.

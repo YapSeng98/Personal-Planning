@@ -35,7 +35,7 @@ jobs:
           # once OAuth is registered on the instance (servicenow/README.md §6).
           # Until then the app builds fine — sign-in just isn't wired.
           VITE_SN_CLIENT_ID: ${{ vars.SN_CLIENT_ID }}
-          VITE_SN_CLIENT_SECRET: ${{ secrets.SN_CLIENT_SECRET }}
+          # No client secret here: anything VITE_* is in the public bundle (CR 2026-12-30 N5).
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist

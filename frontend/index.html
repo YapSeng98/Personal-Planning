@@ -24,6 +24,53 @@
           document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en'
         } catch (e) { /* storage blocked: the app sets the theme and language when it starts */ }
       })()
+      // The start watchdog (Architect M2, 2026-12-30). If an error stops the app before it starts, or it hasn't started 10 s after
+      // the page loaded, a plain panel says so with Reload, and the installed app keeps looking for a fixed version (at once,
+      // every 60 s and on coming back), reloading into it when it takes over: at most 3 reloads in 10 min. App's first effect
+      // sets window.__plannerStarted and removes the panel. No user text in it.
+      ;(function () {
+        var shown = false, zh = (document.documentElement.lang || '').indexOf('zh') === 0
+        var started = function () { return !!window.__plannerStarted }
+        function check() {
+          try { navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update() }).catch(function () {}) } catch (e) {}
+        }
+        function panel() {
+          if (shown || started()) return
+          shown = true
+          var d = document.createElement('div')
+          d.id = 'start-fail'; d.setAttribute('role', 'alert')
+          d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:24px;text-align:center;background:#05080F;color:#E8EDF4;font:16px/1.5 system-ui,-apple-system,sans-serif'
+          d.innerHTML = '<div><p style="margin:0 0 8px;font-size:20px;font-weight:700">' + (zh ? '规划器无法启动' : 'Planner couldn\u2019t start') + '</p>'
+            + '<p style="margin:0 0 16px;opacity:.85">' + (zh ? '正在查找新版本，找到后会自动重新加载。' : 'Looking for a newer version; it reloads by itself when one is found.') + '</p>'
+            + '<button type="button" style="min-height:44px;min-width:120px;padding:0 20px;border:0;border-radius:12px;font:inherit;font-weight:700;background:#E8EDF4;color:#05080F">' + (zh ? '重新加载' : 'Reload') + '</button></div>'
+          d.querySelector('button').onclick = function () { location.reload() }
+          ;(document.body || document.documentElement).appendChild(d)
+          check(); setInterval(function () { if (!started()) check() }, 60000)
+        }
+        function onError(e) {
+          var m = String((e && (e.message || (e.reason && e.reason.message))) || '')
+          if (!started() && !/ResizeObserver/.test(m)) panel()
+        }
+        window.addEventListener('error', onError)
+        // a script that fails to load (a 404 bundle) never reaches window's own handler: catch it on the way down (CR N2)
+        window.addEventListener('error', function (e) {
+          var t = e && e.target
+          if (t && t !== window && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /modulepreload/.test(t.rel || '')))) onError(e)
+        }, true)
+        window.addEventListener('unhandledrejection', onError)
+        window.addEventListener('load', function () { setTimeout(function () { if (!started()) panel() }, 10000) })
+        setTimeout(function () { if (!started()) panel() }, 45000)   // a page whose load never finishes
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !started()) check() })
+        if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (started()) return
+          try {
+            var k = 'planner_start_reloads', now = Date.now(), a = JSON.parse(sessionStorage.getItem(k) || '[]').filter(function (t) { return now - t < 600000 })
+            if (a.length >= 3) return
+            a.push(now); sessionStorage.setItem(k, JSON.stringify(a))
+          } catch (e) { return }   // no way to count the reloads: never reload without a limit (CR N1)
+          location.reload()
+        })
+      })()
     </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Planner" />
