@@ -8,6 +8,12 @@ those.
 
 ## 2026-12-30
 
+- **Daily trading lesson in Sketches.** Settings → Daily trading lesson → Turn
+  on: each morning's lesson, with its diagram, becomes a new page in Trading →
+  Skills named by its date, and the past lessons are added with their own
+  dates. Off for every account until it's turned on there. Notes you edit,
+  rename, move or delete stay that way.
+
 - **Daily motivation in Sketches.** Settings → Daily motivation → Turn on: each
   morning's post (a picture and a few words) becomes a new page named
   by its date in your "Motivation" folder in Sketches, on all your devices. Off for every account

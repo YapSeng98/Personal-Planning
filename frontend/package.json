@@ -11,7 +11,8 @@
     "test:sql": "node scripts/sql-test.mjs",
     "test:push": "node scripts/push-test.mjs",
     "test:lumen": "node scripts/lumen-sync-test.mjs",
-    "test:motivation": "node scripts/motivation-test.mjs"
+    "test:motivation": "node scripts/motivation-test.mjs",
+    "test:lessons": "node scripts/lessons-test.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -7,6 +7,7 @@ import { stopLiveSync } from '../sync/live'
 import { buildLabel, updateReady, onUpdateReady, applyUpdate } from '../lib/pwaUpdate'
 import { onUploadChange } from '../lib/files'
 import { motivationOn, setMotivation } from '../lib/motivation'
+import { lessonsOn, setLessons } from '../lib/lessons'
 import { downloadBackup, sizeLabel, readBackup, NotBackup, type RestorePlan } from '../lib/backup'
 import { binItems } from '../lib/bin'
 import RestoreSheet from '../components/RestoreSheet'
@@ -136,22 +137,23 @@ function RemindersCard({ offlineMode }: { offlineMode: boolean }) {
   )
 }
 
-/** Daily motivation notes in Sketches (lib/motivation.ts): one switch for the account. */
-function MotivationCard() {
+/** Notes that arrive in Sketches each day — motivation (lib/motivation.ts), trading lessons
+    (lib/lessons.ts): one switch each for the account. `k` = the words' prefix in i18n. */
+function DailyNotesCard({ k, isOn, save }: { k: 'mot' | 'les'; isOn: () => Promise<boolean | null>; save: (on: boolean) => Promise<void> }) {
   const { t } = useLang()
   const [on, setOn] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(false)
   useEffect(() => {
-    const load = () => motivationOn().then(setOn).catch(() => {})
+    const load = () => isOn().then(setOn).catch(() => {})
     load()
     return onChanged(load)
-  }, [])
+  }, [isOn])
   async function set(next: boolean) {
     setBusy(true)
     setErr(false)
     try {
-      await setMotivation(next)
+      await save(next)
       setOn(next)
     } catch {
       setErr(true)
@@ -163,8 +165,8 @@ function MotivationCard() {
     <div className="card">
       <div className="settings-row rem-row">
         <div>
-          <b>{t('mot.toggle')}</b>
-          <div className="row-sub">{t('mot.hint')}</div>
+          <b>{t(`${k}.toggle`)}</b>
+          <div className="row-sub">{t(`${k}.hint`)}</div>
         </div>
         {on
           ? <button className="btn" onClick={() => set(false)} disabled={busy}>{t('mot.turnOff')}</button>
@@ -443,7 +445,9 @@ export default function Settings() {
       {!offlineMode && (
         <>
           <div className="section-h">{t('mot.title')}</div>
-          <MotivationCard />
+          <DailyNotesCard k="mot" isOn={motivationOn} save={setMotivation} />
+          <div className="section-h">{t('les.title')}</div>
+          <DailyNotesCard k="les" isOn={lessonsOn} save={setLessons} />
         </>
       )}
 

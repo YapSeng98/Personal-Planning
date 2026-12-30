@@ -24,6 +24,7 @@ import { startFocusLoop } from './lib/focus'
 import { startRestMode } from './lib/rest'
 import { startBinCleanup } from './lib/bin'
 import { startMotivation } from './lib/motivation'
+import { startLessons } from './lib/lessons'
 
 function Guard({ children }: { children: React.ReactNode }) {
   if (isAuthed()) return <>{children}</>
@@ -52,6 +53,7 @@ export default function App() {
     startRestMode()
     startBinCleanup()
     startMotivation()
+    startLessons()
     // Shrink oversized old images so they stop blocking the sync; push the
     // smaller copies right away if anything changed.
     compactImages().then((n) => { if (n) syncNow() }).catch(() => {})

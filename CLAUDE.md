@@ -71,6 +71,10 @@ left open. The rule that keeps one device from undoing another's changes:
   note's edit time = the post's, added only after a sync, `derived` +
   `onlyNew`, so they never undo an edit, a move or a delete. The 14-day
   window must stay under `BIN_MS`. `npm run test:motivation` checks the feed's rules.
+- Daily trading lessons (`lib/lessons.ts`, opt-in too) follow the same rules, from
+  the `lessons-feed` branch (`add_lesson.py`) into Trading → Skills. Every past
+  lesson is added, so there `LATE_DAYS` (under `BIN_MS`) only covers days the
+  account already passed (`lessonsUpTo` in its user_metadata). `npm run test:lessons`.
 - Lists that two devices edit item by item — a task's `checklist` (steps)
   and `focusLog` (timer sessions, per day) — merge per item on the server
   (`merge_items`, by each item's own edit time `t`; removed items stay as
