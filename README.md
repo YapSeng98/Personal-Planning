@@ -52,7 +52,9 @@ running history of what shipped.
   day columns; the hour-grid week comes in a later round.
 - **Quick apps** — Daily Brief, the Knowledge Base, BizTrack and Trading Hub
   open in a resizable pop-up window (Linked apps in the menu, or More on a
-  phone); tasks taken in the Daily Brief land in the Planner. Study sessions Knowledge adds carry a "Knowledge · 2/4" badge and an
+  phone); tasks taken in the Daily Brief land in the Planner, marked "From
+  Daily Brief" (by their source or their footer line). Study sessions Knowledge adds carry a "Knowledge · 2/4" badge (parts done, out of
+  the distinct parts linked to that plan) and an
   **Open in Knowledge** button, and `#/task/<id>` (with `?focus=1`) opens one
   task. The rules for linked apps are in `docs/linking-contract.md`.
 - **Settings** — dark, light or the device's theme, language
@@ -144,6 +146,6 @@ node ../ai-proxy/test.mjs   # the AI Worker
 ## Status
 
 Actively developed. See `CHANGELOG.md` for what has shipped (newest:
-2026-12-28). The database update (`supabase/schema.sql`, version 1: database
+2026-12-30). The database update (`supabase/schema.sql`, version 1: database
 version check, task source, AI memory) ran on the live database on
 2026-12-21.

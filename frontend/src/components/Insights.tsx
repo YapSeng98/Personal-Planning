@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { NavLink } from 'react-router-dom'
 import { db, type Goal, onChanged } from '../db/db'
 import { useLang } from '../lib/i18n'
 import { useToday } from '../lib/today'
 import { paceOf, paceLine } from '../lib/pace'
+import { yearGoalsFor, avgProgress } from '../lib/goalPeriod'
 
 /** Right-hand rail on laptop: every Year goal, each with its own progress
     bar — a single goal used to stand in for all of them (Dexie's .first(),
@@ -11,12 +12,14 @@ import { paceOf, paceLine } from '../lib/pace'
     one — and whether it's on pace (lib/pace.ts). Week momentum + streak live
     inline on the Today screen, so the rail complements rather than repeats. */
 export default function Insights() {
-  const [goals, setGoals] = useState<Goal[]>([])
+  const [all, setAll] = useState<Goal[]>([])
   const { t } = useLang()
   const today = useToday()
+  // this year's goals only (Must 1, 2026-12-30): from 1 Jan last year's stay on the Goals page, not in this card or its average
+  const goals = useMemo(() => yearGoalsFor(all, today), [all, today])
 
   const load = useCallback(() => {
-    db.goals.filter((x) => x.type === 'year' && !x.deleted).sortBy('title').then(setGoals)
+    db.goals.filter((x) => x.type === 'year' && !x.deleted).sortBy('title').then(setAll)
   }, [])
 
   useEffect(() => {
@@ -36,7 +39,7 @@ export default function Insights() {
     </aside>
   )
 
-  const avg = Math.round(goals.reduce((n, g) => n + g.progress, 0) / goals.length)
+  const avg = avgProgress(goals)
   return (
     <aside className="insights" aria-label="Insights">
       <div className="card ins-card-list">

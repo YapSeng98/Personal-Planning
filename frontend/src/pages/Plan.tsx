@@ -14,6 +14,7 @@ import { useEscape } from '../lib/escape'
 import Icon from '../components/Icon'
 import { describeRepeat } from '../lib/repeat'
 import { paceOf } from '../lib/pace'
+import { monthGoalsFor, weekMonth, monthFrom, avgProgress } from '../lib/goalPeriod'
 
 interface DayView {
   date: string
@@ -143,7 +144,7 @@ function DayColumn({
 
 export default function Plan() {
   const [days, setDays] = useState<DayView[]>([])
-  const [monthGoals, setMonthGoals] = useState<Goal[]>([])
+  const [allMonthGoals, setMonthGoals] = useState<Goal[]>([])
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<Task | null>(null)
   // a repeating task's preview tapped: skip that day, or stop the repeat
@@ -165,6 +166,10 @@ export default function Plan() {
   const addingSelectedRef = useRef(false)
   const { t, lang } = useLang()
   const today = useToday()
+  // Month goals of the month on screen only (Must 1, 2026-12-30): the week's month (today's, or its Thursday's), or the
+  // month view's month; never every month goal ever made
+  const shownMonth = view === 'week' ? weekMonth(days.map((d) => d.date), today) : monthFrom(today, monthOffset)
+  const monthGoals = monthGoalsFor(allMonthGoals, shownMonth, today)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -480,7 +485,7 @@ export default function Plan() {
               <div className="kpi-v num">{monthGoals.length}</div>
               <div className="kpi-s num">{!monthGoals.length ? t('plan.kGoalsNone')
                 : paces.length ? t('plan.kGoalsSub', { on, behind: paces.length - on })
-                  : t('an.avgDone', { n: Math.round(monthGoals.reduce((n, g) => n + g.progress, 0) / monthGoals.length) })}</div>
+                  : t('an.avgDone', { n: avgProgress(monthGoals) })}</div>
             </div>
             <div className="card kpi kpi-busy">
               <div className="kpi-k"><i className="kd" />{t('plan.kBusy')}</div>

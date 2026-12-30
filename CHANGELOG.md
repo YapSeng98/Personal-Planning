@@ -6,6 +6,36 @@ rebuild + publish, no code change) aren't listed here — see [commit
 history](https://github.com/YapSeng98/Personal-Planning/commits/main) for
 those.
 
+## 2026-12-30
+
+- **Goals know the year.** Today's "Year goals" card counts and averages only
+  this year's goals, and Plan's "Month goals" only the month on screen, so from
+  1 January your 2026 goals no longer mix with 2027's or show as late. Last
+  year's goals are still on the Goals page.
+
+- **Hotfix: the app opens again.** From 29 Dec 23:34 to 30 Dec 10:23
+  (Singapore time) the Planner showed a blank page instead of opening: the
+  29 Dec site had been built from a clean copy that didn't have its settings
+  file. The same code was rebuilt with its settings. Nothing in your data was
+  touched (the app couldn't start, so it couldn't change anything). If a phone
+  or laptop still doesn't open it, close the app and open it again once.
+  [`6ab0c45`](https://github.com/YapSeng98/Personal-Planning/commit/6ab0c45)
+
+## 2026-12-29
+
+- **Small fixes on phones and in Settings.** On the smallest phones (320 px)
+  Settings no longer runs wider than the screen, so the 中文 / English button
+  is fully on screen, and while you're in Settings the tab bar reads "Setup" /
+  设置 instead of a cut-off "Setti…". The account line says "Signed in ·
+  syncing" only while it really syncs, and just "Signed in" otherwise (it
+  used to show the server's address). On a phone, Board's first project card no longer touches the
+  left edge of the screen.
+- **Linked apps count right.** A task taken in the Daily Brief keeps its
+  "From Daily Brief" mark even when its footer line is removed. A Knowledge
+  study task's badge counts the parts still linked to the plan, so after a
+  re-plan to fewer sessions it reads "1/6", not "1/8".
+  [`ea40c79`](https://github.com/YapSeng98/Personal-Planning/commit/ea40c79)
+
 ## 2026-12-28
 
 - **New look: Lumen.** The Planner gets the high-tech Lumen design shared with
@@ -24,7 +54,8 @@ those.
   text style from the first moment.
 - Known, next small round: on the smallest phones (320 px) the Settings account
   line can make the page slightly wider than the screen, and the Settings tab
-  label is cut. The laptop week view keeps day columns; the hour grid comes later.
+  label is cut (both fixed on 29 Dec). The laptop week view keeps day columns;
+  the hour grid comes later.
 
 ## 2026-12-24
 
