@@ -65,6 +65,12 @@ left open. The rule that keeps one device from undoing another's changes:
   record. Today shows a tick at once and lets the reload reconcile.
 - Screens that stay open while syncs arrive (Reviews, SketchDetail) merge
   incoming changes into what's on screen and run loads/saves one at a time.
+- Daily motivation notes (`lib/motivation.ts`, opt-in per account in Settings)
+  come from a public feed on the `motivation-feed` branch (its own history,
+  never merged; `add_post.py` there adds a day). Ids from account + day, the
+  note's edit time = the post's, added only after a sync, `derived` +
+  `onlyNew`, so they never undo an edit, a move or a delete. The 14-day
+  window must stay under `BIN_MS`. `npm run test:motivation` checks the feed's rules.
 - Lists that two devices edit item by item — a task's `checklist` (steps)
   and `focusLog` (timer sessions, per day) — merge per item on the server
   (`merge_items`, by each item's own edit time `t`; removed items stay as

@@ -8,6 +8,12 @@ those.
 
 ## 2026-12-30
 
+- **Daily motivation in Sketches.** Settings → Daily motivation → Turn on: each
+  morning's post (a picture and a few words) becomes a new page named
+  by its date in your "Motivation" folder in Sketches, on all your devices. Off for every account
+  until it's turned on there. Rename or move the folder and its notes as you
+  like; a note you delete stays deleted, and deleting the folder stops it.
+
 - **Goals know the year.** Today's "Year goals" card counts and averages only
   this year's goals, and Plan's "Month goals" only the month on screen, so from
   1 January your 2026 goals no longer mix with 2027's or show as late. Last

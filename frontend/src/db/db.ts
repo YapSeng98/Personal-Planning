@@ -476,11 +476,14 @@ export async function writeAndQueue<T extends SyncRecord>(
   table: Table<T, string>,
   tableName: SyncTable,
   record: T,
-  /** A record the app generated (a repeat), not one the user made. */
-  opts: { derived?: boolean } = {},
+  /** derived: a record the app generated (a repeat), not one the user made.
+      onlyNew: leave a record that's already here (or deleted) as it is. */
+  opts: { derived?: boolean; onlyNew?: boolean } = {},
 ) {
+  let wrote = true
   await db.transaction('rw', table, db.outbox, async () => {
     const cur = await table.get(record.id)
+    if (cur && opts.onlyNew) { wrote = false; return }
     await table.put(record)
     if (cur) {
       const d = diffRecord(tableName, cur, record)
@@ -492,7 +495,7 @@ export async function writeAndQueue<T extends SyncRecord>(
       })
     }
   })
-  notifyChange()
+  if (wrote) notifyChange()
 }
 
 /** Signing in on a device that ran the offline demo: the sample content it

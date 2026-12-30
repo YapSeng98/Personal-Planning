@@ -6,6 +6,7 @@ import { syncNow, syncSettled, syncState, onSyncState, type SyncState } from '..
 import { stopLiveSync } from '../sync/live'
 import { buildLabel, updateReady, onUpdateReady, applyUpdate } from '../lib/pwaUpdate'
 import { onUploadChange } from '../lib/files'
+import { motivationOn, setMotivation } from '../lib/motivation'
 import { downloadBackup, sizeLabel, readBackup, NotBackup, type RestorePlan } from '../lib/backup'
 import { binItems } from '../lib/bin'
 import RestoreSheet from '../components/RestoreSheet'
@@ -131,6 +132,46 @@ function RemindersCard({ offlineMode }: { offlineMode: boolean }) {
           )}
         </>
       )}
+    </div>
+  )
+}
+
+/** Daily motivation notes in Sketches (lib/motivation.ts): one switch for the account. */
+function MotivationCard() {
+  const { t } = useLang()
+  const [on, setOn] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(false)
+  useEffect(() => {
+    const load = () => motivationOn().then(setOn).catch(() => {})
+    load()
+    return onChanged(load)
+  }, [])
+  async function set(next: boolean) {
+    setBusy(true)
+    setErr(false)
+    try {
+      await setMotivation(next)
+      setOn(next)
+    } catch {
+      setErr(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="card">
+      <div className="settings-row rem-row">
+        <div>
+          <b>{t('mot.toggle')}</b>
+          <div className="row-sub">{t('mot.hint')}</div>
+        </div>
+        {on
+          ? <button className="btn" onClick={() => set(false)} disabled={busy}>{t('mot.turnOff')}</button>
+          : <button className="btn btn-primary" onClick={() => set(true)} disabled={busy || on === null}>{t('mot.turnOn')}</button>}
+      </div>
+      {on && !err && <div className="ai-status ok">✓ {t('mot.on')}</div>}
+      {err && <div className="ai-status err" role="alert">✕ {t('mot.err')}</div>}
     </div>
   )
 }
@@ -396,6 +437,13 @@ export default function Settings() {
               </>
             )}
           </div>
+        </>
+      )}
+
+      {!offlineMode && (
+        <>
+          <div className="section-h">{t('mot.title')}</div>
+          <MotivationCard />
         </>
       )}
 
